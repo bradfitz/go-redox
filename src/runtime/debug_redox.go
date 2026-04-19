@@ -100,15 +100,13 @@ func traceSysvicall(fn *libcFunc) {
 	if !traceLibc {
 		return
 	}
-	var buf [48]byte
+	var buf [32]byte
 	buf[0] = 'C'
 	buf[1] = ' '
 	hex16(buf[2:20], uintptr(unsafe.Pointer(fn)))
-	buf[20] = ' '
-	hex16(buf[21:39], *(*uintptr)(unsafe.Pointer(fn)))
-	buf[39] = '\n'
+	buf[20] = '\n'
 	const _SYS_WRITE = 0x21000004
-	redoxSyscall6(_SYS_WRITE, 1, uintptr(unsafe.Pointer(&buf[0])), 40, 0, 0, 0)
+	redoxSyscall6(_SYS_WRITE, 1, uintptr(unsafe.Pointer(&buf[0])), 21, 0, 0, 0)
 }
 
 //go:nosplit
