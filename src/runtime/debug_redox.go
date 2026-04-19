@@ -125,6 +125,51 @@ func hex16(buf []byte, v uintptr) {
 	}
 }
 
+// dumpResolved prints "<name>  <slot-addr>  <resolved-fn-addr>\n" where
+// resolved-fn-addr is the actual libc function address after lazy/bind-now
+// resolution. The Go `libc_*` slot is the first byte of the PLT stub:
+//     FF 25 <disp32>        ; jmp *[rip+disp32]
+// so the GOT entry address is slot+6 + signed(disp32), and *GOT holds
+// the resolved function. Readable once osinit runs.
+//
+//go:nosplit
+//go:nowritebarrierrec
+func dumpResolved(name string, fn *libcFunc) {
+	slot := uintptr(unsafe.Pointer(fn))
+	stub := (*[6]byte)(unsafe.Pointer(fn))
+	if stub[0] != 0xff || stub[1] != 0x25 {
+		// Not a PLT stub; print name + slot as-is.
+		dumpSlot(name, fn)
+		return
+	}
+	disp := int32(uint32(stub[2]) | uint32(stub[3])<<8 | uint32(stub[4])<<16 | uint32(stub[5])<<24)
+	gotAddr := slot + 6 + uintptr(int64(disp))
+	resolved := *(*uintptr)(unsafe.Pointer(gotAddr))
+
+	var buf [96]byte
+	i := 0
+	for j := 0; j < len(name) && i < 40; j++ {
+		buf[i] = name[j]
+		i++
+	}
+	buf[i] = ' '
+	i++
+	hex16(buf[i:i+18], slot)
+	i += 18
+	buf[i] = ' '
+	i++
+	hex16(buf[i:i+18], gotAddr)
+	i += 18
+	buf[i] = ' '
+	i++
+	hex16(buf[i:i+18], resolved)
+	i += 18
+	buf[i] = '\n'
+	i++
+	const _SYS_WRITE = 0x21000004
+	redoxSyscall6(_SYS_WRITE, 1, uintptr(unsafe.Pointer(&buf[0])), uintptr(i), 0, 0, 0)
+}
+
 // dumpSlot prints "<name>  <slot-addr>  <resolved-addr>\n" to fd 1 via
 // raw SYS_WRITE. Called once per libc_* import during osinit so the
 // trace output can map each <slot> back to its symbol name.

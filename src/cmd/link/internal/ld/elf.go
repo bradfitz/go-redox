@@ -1131,7 +1131,12 @@ func elfdynhash(ctxt *Link) {
 	s = ldr.CreateSymForUpdate(".dynamic", 0)
 
 	var dtFlags1 elf.DynFlag1
-	if *flagBindNow {
+	// Redox's ld.so (relibc's bootstrap loader) crashes inside setup_dtv
+	// the first time it lazy-resolves a libc symbol on a newly-spawned
+	// thread. Forcing immediate binding sidesteps the lazy-resolver
+	// entirely and turns the crash into a clean working call. Mark every
+	// Redox ELF object as DF_1_NOW / DF_BIND_NOW regardless of -bindnow.
+	if *flagBindNow || ctxt.HeadType == objabi.Hredox {
 		dtFlags1 |= elf.DF_1_NOW
 		Elfwritedynent(ctxt.Arch, s, elf.DT_FLAGS, uint64(elf.DF_BIND_NOW))
 	}

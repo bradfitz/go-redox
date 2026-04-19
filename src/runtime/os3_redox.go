@@ -157,6 +157,15 @@ func osinit() {
 	// slot addresses once here lets us correlate <slot> back to a name.
 	traceLibc = true
 	dprintRaw(1, []byte("slots:\n"))
+	// With BIND_NOW, the GOT entries are populated at load time with
+	// resolved libc function addresses. Each PLT stub's first
+	// instruction is `FF 25 disp32` (jmp *[rip+disp32]); disp32 is the
+	// byte offset from (PLT_addr + 6) to the GOT entry. Decode and
+	// dereference it to pin down where relibc is loaded.
+	dumpResolved("write               ", &libc_write)
+	dumpResolved("sigaction           ", &libc_sigaction)
+	dumpResolved("clock_gettime       ", &libc_clock_gettime)
+	dumpResolved("pthread_self        ", &libc_pthread_self)
 	dumpSlot("write                       ", &libc_write)
 	dumpSlot("read                        ", &libc_read)
 	dumpSlot("open                        ", &libc_open)
