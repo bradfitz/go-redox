@@ -151,6 +151,48 @@ func osinit() {
 	// before calling minit on m0.
 	asmcgocall(unsafe.Pointer(abi.FuncPCABI0(miniterrno)), unsafe.Pointer(&libc____errno))
 
+	// Turn on raw-syscall tracing of every sysvicallN call so the last
+	// `C <slot> <resolved>` line in the kernel OOPS identifies which
+	// libc symbol was being invoked at the time of a crash. Printing the
+	// slot addresses once here lets us correlate <slot> back to a name.
+	traceLibc = true
+	dprintRaw(1, []byte("slots:\n"))
+	dumpSlot("write                       ", &libc_write)
+	dumpSlot("read                        ", &libc_read)
+	dumpSlot("open                        ", &libc_open)
+	dumpSlot("mmap                        ", &libc_mmap)
+	dumpSlot("munmap                      ", &libc_munmap)
+	dumpSlot("madvise                     ", &libc_madvise)
+	dumpSlot("malloc                      ", &libc_malloc)
+	dumpSlot("sigaction                   ", &libc_sigaction)
+	dumpSlot("sigaltstack                 ", &libc_sigaltstack)
+	dumpSlot("sigprocmask                 ", &libc_sigprocmask)
+	dumpSlot("clock_gettime               ", &libc_clock_gettime)
+	dumpSlot("pthread_self                ", &libc_pthread_self)
+	dumpSlot("pthread_kill                ", &libc_pthread_kill)
+	dumpSlot("pthread_create              ", &libc_pthread_create)
+	dumpSlot("pthread_attr_init           ", &libc_pthread_attr_init)
+	dumpSlot("pthread_attr_destroy        ", &libc_pthread_attr_destroy)
+	dumpSlot("pthread_attr_getstack       ", &libc_pthread_attr_getstack)
+	dumpSlot("pthread_attr_setstack       ", &libc_pthread_attr_setstack)
+	dumpSlot("pthread_attr_setstacksize   ", &libc_pthread_attr_setstacksize)
+	dumpSlot("pthread_attr_setdetachstate ", &libc_pthread_attr_setdetachstate)
+	dumpSlot("sched_yield                 ", &libc_sched_yield)
+	dumpSlot("sem_init                    ", &libc_sem_init)
+	dumpSlot("sem_post                    ", &libc_sem_post)
+	dumpSlot("sem_wait                    ", &libc_sem_wait)
+	dumpSlot("sem_timedwait               ", &libc_sem_timedwait)
+	dumpSlot("setitimer                   ", &libc_setitimer)
+	dumpSlot("sysconf                     ", &libc_sysconf)
+	dumpSlot("usleep                      ", &libc_usleep)
+	dumpSlot("kill                        ", &libc_kill)
+	dumpSlot("raise                       ", &libc_raise)
+	dumpSlot("select                      ", &libc_select)
+	dumpSlot("__errno                     ", &libc____errno)
+	dumpSlot("getrandom                   ", &libc_getrandom)
+	dumpSlot("pipe2                       ", &libc_pipe2)
+	dumpSlot("exit                        ", &libc_exit)
+
 	numCPUStartup = getCPUCount()
 	if physPageSize == 0 {
 		physPageSize = getPageSize()
@@ -505,6 +547,20 @@ func setitimer(which int32, value *itimerval, ovalue *itimerval) /* int32 */ {
 //go:nosplit
 //go:nowritebarrierrec
 func sigaction(sig uint32, act *sigactiont, oact *sigactiont) /* int32 */ {
+	if traceLibc {
+		var buf [32]byte
+		buf[0] = 's'
+		buf[1] = 'i'
+		buf[2] = 'g'
+		buf[3] = 'a'
+		buf[4] = 'c'
+		buf[5] = 't'
+		buf[6] = ' '
+		hex16(buf[7:25], uintptr(sig))
+		buf[25] = '\n'
+		const _SYS_WRITE = 0x21000004
+		redoxSyscall6(_SYS_WRITE, 1, uintptr(unsafe.Pointer(&buf[0])), 26, 0, 0, 0)
+	}
 	sysvicall3(&libc_sigaction, uintptr(sig), uintptr(unsafe.Pointer(act)), uintptr(unsafe.Pointer(oact)))
 }
 

@@ -39,6 +39,7 @@ func asmsysvicall6() // declared for vet; do NOT call
 
 //go:nosplit
 func sysvicall0(fn *libcFunc) uintptr {
+	traceSysvicall(fn)
 	// Leave caller's PC/SP around for traceback.
 	gp := getg()
 	var mp *m
@@ -77,6 +78,7 @@ func sysvicall1(fn *libcFunc, a1 uintptr) uintptr {
 //
 //go:nosplit
 func sysvicall1Err(fn *libcFunc, a1 uintptr) (r1, err uintptr) {
+	traceSysvicall(fn)
 	// Leave caller's PC/SP around for traceback.
 	gp := getg()
 	var mp *m
@@ -117,6 +119,7 @@ func sysvicall2(fn *libcFunc, a1, a2 uintptr) uintptr {
 // sysvicall2Err returns both the system call result and the errno value.
 // This is used by sysvicall2 and pipe2.
 func sysvicall2Err(fn *libcFunc, a1, a2 uintptr) (uintptr, uintptr) {
+	traceSysvicall(fn)
 	// Leave caller's PC/SP around for traceback.
 	gp := getg()
 	var mp *m
@@ -156,6 +159,7 @@ func sysvicall3(fn *libcFunc, a1, a2, a3 uintptr) uintptr {
 // sysvicall3Err returns both the system call result and the errno value.
 // This is used by sysvicall3 and write1.
 func sysvicall3Err(fn *libcFunc, a1, a2, a3 uintptr) (r1, err uintptr) {
+	traceSysvicall(fn)
 	// Leave caller's PC/SP around for traceback.
 	gp := getg()
 	var mp *m
@@ -186,6 +190,7 @@ func sysvicall3Err(fn *libcFunc, a1, a2, a3 uintptr) (r1, err uintptr) {
 //go:nosplit
 //go:cgo_unsafe_args
 func sysvicall4(fn *libcFunc, a1, a2, a3, a4 uintptr) uintptr {
+	traceSysvicall(fn)
 	// Leave caller's PC/SP around for traceback.
 	gp := getg()
 	var mp *m
@@ -216,6 +221,7 @@ func sysvicall4(fn *libcFunc, a1, a2, a3, a4 uintptr) uintptr {
 //go:nosplit
 //go:cgo_unsafe_args
 func sysvicall5(fn *libcFunc, a1, a2, a3, a4, a5 uintptr) uintptr {
+	traceSysvicall(fn)
 	// Leave caller's PC/SP around for traceback.
 	gp := getg()
 	var mp *m
@@ -246,6 +252,7 @@ func sysvicall5(fn *libcFunc, a1, a2, a3, a4, a5 uintptr) uintptr {
 //go:nosplit
 //go:cgo_unsafe_args
 func sysvicall6(fn *libcFunc, a1, a2, a3, a4, a5, a6 uintptr) uintptr {
+	traceSysvicall(fn)
 	// Leave caller's PC/SP around for traceback.
 	gp := getg()
 	var mp *m
