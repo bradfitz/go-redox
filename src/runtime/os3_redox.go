@@ -136,7 +136,7 @@ var (
 	libc_pipe2 libcFunc
 )
 
-var sigset_all = sigset{[4]uint32{^uint32(0), ^uint32(0), ^uint32(0), ^uint32(0)}}
+var sigset_all = sigset(^uint64(0))
 
 func getPageSize() uintptr {
 	n := int32(sysconf(__SC_PAGESIZE))
@@ -325,11 +325,11 @@ func setSignalstackSP(s *stackt, sp uintptr) {
 //go:nosplit
 //go:nowritebarrierrec
 func sigaddset(mask *sigset, i int) {
-	mask.__sigbits[(i-1)/32] |= 1 << ((uint32(i) - 1) & 31)
+	*mask |= 1 << uint(i-1)
 }
 
 func sigdelset(mask *sigset, i int) {
-	mask.__sigbits[(i-1)/32] &^= 1 << ((uint32(i) - 1) & 31)
+	*mask &^= 1 << uint(i-1)
 }
 
 //go:nosplit

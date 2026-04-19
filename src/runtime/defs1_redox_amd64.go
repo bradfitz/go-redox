@@ -31,40 +31,46 @@ const (
 	_MADV_DONTNEED = 0x4
 	_MADV_FREE     = 0x5
 
-	_SA_SIGINFO = 0x8
-	_SA_RESTART = 0x4
-	_SA_ONSTACK = 0x1
+	// Redox-native SA_* flags (relibc/src/header/signal/redox.rs); these
+	// differ from Solaris AND from Linux.
+	_SA_SIGINFO = 0x0200_0000
+	_SA_ONSTACK = 0x0400_0000
+	_SA_RESTART = 0x0800_0000
 
-	_SIGHUP    = 0x1
-	_SIGINT    = 0x2
-	_SIGQUIT   = 0x3
-	_SIGILL    = 0x4
-	_SIGTRAP   = 0x5
-	_SIGABRT   = 0x6
-	_SIGEMT    = 0x7
-	_SIGFPE    = 0x8
-	_SIGKILL   = 0x9
-	_SIGBUS    = 0xa
-	_SIGSEGV   = 0xb
-	_SIGSYS    = 0xc
-	_SIGPIPE   = 0xd
-	_SIGALRM   = 0xe
-	_SIGTERM   = 0xf
-	_SIGURG    = 0x15
-	_SIGSTOP   = 0x17
-	_SIGTSTP   = 0x18
-	_SIGCONT   = 0x19
-	_SIGCHLD   = 0x12
-	_SIGTTIN   = 0x1a
-	_SIGTTOU   = 0x1b
-	_SIGIO     = 0x16
-	_SIGXCPU   = 0x1e
-	_SIGXFSZ   = 0x1f
-	_SIGVTALRM = 0x1c
-	_SIGPROF   = 0x1d
-	_SIGWINCH  = 0x14
-	_SIGUSR1   = 0x10
-	_SIGUSR2   = 0x11
+	// Redox signal numbers match Linux (relibc/src/header/signal/redox.rs).
+	_SIGHUP    = 1
+	_SIGINT    = 2
+	_SIGQUIT   = 3
+	_SIGILL    = 4
+	_SIGTRAP   = 5
+	_SIGABRT   = 6
+	_SIGBUS    = 7
+	_SIGFPE    = 8
+	_SIGKILL   = 9
+	_SIGUSR1   = 10
+	_SIGSEGV   = 11
+	_SIGUSR2   = 12
+	_SIGPIPE   = 13
+	_SIGALRM   = 14
+	_SIGTERM   = 15
+	_SIGSTKFLT = 16
+	_SIGCHLD   = 17
+	_SIGCONT   = 18
+	_SIGSTOP   = 19
+	_SIGTSTP   = 20
+	_SIGTTIN   = 21
+	_SIGTTOU   = 22
+	_SIGURG    = 23
+	_SIGXCPU   = 24
+	_SIGXFSZ   = 25
+	_SIGVTALRM = 26
+	_SIGPROF   = 27
+	_SIGWINCH  = 28
+	_SIGIO     = 29
+	_SIGPWR    = 30
+	_SIGSYS    = 31
+	// Solaris had SIGEMT=7 at this offset; Redox uses it for SIGBUS.
+	_SIGEMT = _SIGBUS
 
 	_FPE_INTDIV = 0x1
 	_FPE_INTOVF = 0x2
@@ -99,11 +105,12 @@ const (
 
 	_MAXHOSTNAMELEN = 0x100
 
-	_O_WRONLY   = 0x1
-	_O_NONBLOCK = 0x80
-	_O_TRUNC    = 0x200
-	_O_CREAT    = 0x100
-	_O_CLOEXEC  = 0x800000
+	// Redox-native fcntl open flags (relibc/src/header/fcntl/redox.rs).
+	_O_WRONLY   = 0x0002_0000
+	_O_NONBLOCK = 0x0004_0000
+	_O_TRUNC    = 0x0400_0000
+	_O_CREAT    = 0x0200_0000
+	_O_CLOEXEC  = 0x0100_0000
 
 	_POLLIN  = 0x1
 	_POLLOUT = 0x4
@@ -123,9 +130,10 @@ type semt struct {
 	sem_pad2  [2]uint64
 }
 
-type sigset struct {
-	__sigbits [4]uint32
-}
+// Relibc's sigset_t is a single c_ulonglong (8 bytes), not the
+// 128-byte bitmask that glibc uses. Match that exactly so sigprocmask
+// and the sa_mask field inside sigactiont have the right size.
+type sigset uint64
 
 type stackt struct {
 	ss_sp     *byte
@@ -142,11 +150,25 @@ type siginfo struct {
 	__data   [240]byte
 }
 
+// Layout matches relibc's `struct sigaction` exactly
+// (src/header/signal/mod.rs):
+//
+//	sa_handler:  Option<extern "C" fn(c_int)>    // 8 bytes
+//	sa_flags:    c_int                           // 4 bytes + 4 pad
+//	sa_restorer: Option<unsafe extern "C" fn()>  // 8 bytes
+//	sa_mask:     sigset_t                        // 8 bytes
+//
+// Solaris's Go layout (flags first, then handler, then a 16-byte mask)
+// does NOT match; using it here caused relibc's sigaction to interpret
+// our sa_flags bits as the handler function pointer (e.g. 0xD for
+// SA_SIGINFO|SA_ONSTACK|SA_RESTART), producing RIP=0xd crashes on the
+// first signal delivery.
 type sigactiont struct {
-	sa_flags  int32
-	pad_cgo_0 [4]byte
-	_funcptr  [8]byte
-	sa_mask   sigset
+	_funcptr    [8]byte
+	sa_flags    int32
+	pad_cgo_0   [4]byte
+	sa_restorer [8]byte
+	sa_mask     sigset
 }
 
 type fpregset struct {

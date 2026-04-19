@@ -98,8 +98,15 @@ skiperrno1:
 	MOVQ	40(R11), R9
 skipargs:
 
-	// Call SysV function
-	CALL	AX
+	// Call SysV function. Relibc's fcntl (and possibly others) is
+	// declared variadic, so the SysV ABI requires AL to hold the number
+	// of SSE/XMM registers used for varargs. We always pass zero SSE
+	// args, so move the function pointer out of AX and zero AX (AL in
+	// particular) before CALL. Solaris got away without this because
+	// Solaris libc didn't treat fcntl as variadic.
+	MOVQ	AX, R11
+	XORL	AX, AX
+	CALL	R11
 
 	// Return result
 	POPQ	DI
