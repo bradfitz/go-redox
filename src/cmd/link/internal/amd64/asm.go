@@ -317,7 +317,11 @@ func adddynrel(target *ld.Target, ldr *loader.Loader, syms *ld.ArchSyms, s loade
 	case objabi.R_ADDR:
 		if ldr.SymType(s).IsText() && target.IsElf() {
 			su := ldr.MakeSymbolUpdater(s)
-			if target.IsSolaris() {
+			if target.IsSolaris() || target.IsRedox() {
+				// Solaris and Redox both call libc via cgo_import_dynamic +
+				// CALL through an address held in a Go variable; the
+				// variable's address must be a callable PLT entry, not a
+				// GOT data word.
 				addpltsym(target, ldr, syms, targ)
 				su.SetRelocSym(rIdx, syms.PLT)
 				su.SetRelocAdd(rIdx, r.Add()+int64(ldr.SymPlt(targ)))

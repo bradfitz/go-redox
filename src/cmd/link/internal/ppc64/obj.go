@@ -74,6 +74,7 @@ func Init() (*sys.Arch, ld.Arch) {
 			Openbsddynld:   "/usr/libexec/ld.so",
 			Netbsddynld:    "XXX",
 			Dragonflydynld: "XXX",
+			Redoxdynld:     "XXX",
 			Solarisdynld:   "XXX",
 
 			Reloc1:    elfreloc1,

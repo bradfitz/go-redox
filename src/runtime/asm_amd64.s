@@ -233,6 +233,10 @@ needtls:
 	// skip TLS setup on illumos
 	JMP ok
 #endif
+#ifdef GOOS_redox
+	// skip TLS setup on Redox (relibc ld_so set FS base before rt0)
+	JMP ok
+#endif
 #ifdef GOOS_darwin
 	// skip TLS setup on Darwin
 	JMP ok
