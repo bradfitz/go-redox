@@ -81,22 +81,31 @@ const (
 	S_IRWXO  = 0x7
 )
 
+// Stat_t matches relibc's struct stat exactly
+// (relibc/src/header/sys_stat/mod.rs:59-81). Differences vs Solaris:
+//   - st_nlink comes right after st_ino (not after st_mode) and is
+//     c_ulong (uint64 on 64-bit), not uint32.
+//   - st_blksize is c_long (int64), not int32.
+//   - st_blksize / st_blocks sit before the three Timespecs, not after.
+//   - There is no st_fstype trailer; a 24-byte _pad closes the struct.
+// Keeping the Solaris layout silently produced Size=0, Mode=---------x
+// on Stat() calls because the fields were at the wrong byte offsets.
 type Stat_t struct {
 	Dev       uint64
 	Ino       uint64
+	Nlink     uint64
 	Mode      uint32
-	Nlink     uint32
 	Uid       uint32
 	Gid       uint32
+	Pad_cgo_0 [4]byte
 	Rdev      uint64
 	Size      int64
+	Blksize   int64
+	Blocks    int64
 	Atim      Timespec
 	Mtim      Timespec
 	Ctim      Timespec
-	Blksize   int32
-	Pad_cgo_0 [4]byte
-	Blocks    int64
-	Fstype    [16]int8
+	Pad_cgo_1 [24]int8
 }
 
 type Flock_t struct {
@@ -110,12 +119,19 @@ type Flock_t struct {
 	Pad       [4]int64
 }
 
+// Dirent matches relibc's `struct dirent` / `struct posix_dent` exactly
+// (relibc/src/header/dirent/mod.rs:170-185). Solaris omits the d_type
+// byte and puts the name directly after d_reclen; Redox follows Linux
+// and has a u8 d_type between d_reclen and d_name. Using the Solaris
+// layout here made os.ReadDir return zero entries because the
+// direntNamlen/Name-offset math was off by one byte.
 type Dirent struct {
 	Ino       uint64
 	Off       int64
 	Reclen    uint16
+	Type      uint8
 	Name      [1]int8
-	Pad_cgo_0 [5]byte
+	Pad_cgo_0 [4]byte
 }
 
 type RawSockaddrInet4 struct {
