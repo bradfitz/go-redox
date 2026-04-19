@@ -22,7 +22,12 @@ import _ "unsafe" // for go:linkname
 //go:cgo_import_dynamic libc_setuid setuid "libc.so.6"
 //go:cgo_import_dynamic libc_setpgid setpgid "libc.so.6"
 //go:cgo_import_dynamic libc_syscall syscall "libc.so.6"
-//go:cgo_import_dynamic libc_wait4 wait4 "libc.so.6"
+// Redox relibc exports waitpid (3 args: pid, *stat, options), not wait4.
+// Keep the Go-side name libc_wait4 so syscall_wait4 / callers don't have
+// to change; the extra rusage arg our wrapper passes is silently dropped
+// — only the first three argument registers are consumed by relibc per
+// the SysV ABI.
+//go:cgo_import_dynamic libc_wait4 waitpid "libc.so.6"
 
 //go:linkname libc_chdir libc_chdir
 //go:linkname libc_chroot libc_chroot

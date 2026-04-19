@@ -302,9 +302,12 @@ func syscall_syscall(trap, a1, a2, a3 uintptr) (r1, r2, err uintptr) {
 //go:linkname syscall_wait4
 //go:cgo_unsafe_args
 func syscall_wait4(pid uintptr, wstatus *uint32, options uintptr, rusage unsafe.Pointer) (wpid int, err uintptr) {
+	// Relibc exports waitpid(pid, *stat, options); n=3. The rusage arg
+	// has no analog on Redox and is dropped. Callers that care about
+	// rusage should zero the struct before the call.
 	call := libcall{
 		fn:   uintptr(unsafe.Pointer(&libc_wait4)),
-		n:    4,
+		n:    3,
 		args: uintptr(unsafe.Pointer(&pid)),
 	}
 	entersyscallblock()
