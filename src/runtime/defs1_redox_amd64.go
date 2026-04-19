@@ -1,10 +1,11 @@
-// created by cgo -cdefs and then converted to Go
-// cgo -cdefs defs_redox.go defs_redox_amd64.go
+// Runtime constants and types for Redox OS (amd64).
+// Cross-checked against Redox relibc source at
+// /home/ubuntu/src/redox-os/relibc/ (branch as of 2026-04).
 
 package runtime
 
 const (
-	// Redox errno values match Linux.
+	// Redox errno values match Linux (relibc/src/header/errno/mod.rs).
 	_EINTR       = 4
 	_EBADF       = 9
 	_EFAULT      = 14
@@ -69,7 +70,9 @@ const (
 	_SIGIO     = 29
 	_SIGPWR    = 30
 	_SIGSYS    = 31
-	// Solaris had SIGEMT=7 at this offset; Redox uses it for SIGBUS.
+	// Solaris had SIGEMT=7 at this offset; Redox uses it for SIGBUS. Alias
+	// kept so that any shared signal-table code referring to _SIGEMT still
+	// compiles — it just maps to SIGBUS.
 	_SIGEMT = _SIGBUS
 
 	_FPE_INTDIV = 0x1
@@ -92,16 +95,15 @@ const (
 	_ITIMER_VIRTUAL = 0x1
 	_ITIMER_PROF    = 0x2
 
-	__SC_PAGESIZE         = 30 // Redox relibc value (Solaris was 11)
-	__SC_NPROCESSORS_ONLN = 0xf
+	// Redox sysconf keys (relibc/src/header/unistd/sysconf/redox.rs).
+	// Solaris uses completely different numbering; do NOT reuse it.
+	__SC_PAGESIZE         = 30
+	__SC_NPROCESSORS_ONLN = 58
 
 	// Relibc: PTHREAD_CREATE_DETACHED=0, PTHREAD_CREATE_JOINABLE=1
 	// (Solaris uses 0x40 / 0x0 instead; kept wrong causes an
 	// "unknown detachstate" panic in relibc pthread_create.)
 	_PTHREAD_CREATE_DETACHED = 0
-
-	_FORK_NOSIGCHLD = 0x1
-	_FORK_WAITPID   = 0x2
 
 	_MAXHOSTNAMELEN = 0x100
 
@@ -116,12 +118,11 @@ const (
 	_POLLOUT = 0x4
 	_POLLHUP = 0x10
 	_POLLERR = 0x8
-
-	_PORT_SOURCE_FD    = 0x4
-	_PORT_SOURCE_ALERT = 0x5
-	_PORT_ALERT_UPDATE = 0x2
 )
 
+// semt is left over from the Solaris clone; Redox uses futex-based
+// locking (see lock_futex.go) so this is effectively dead, but some
+// shared runtime code still references the type.
 type semt struct {
 	sem_count uint32
 	sem_type  uint16
@@ -130,28 +131,45 @@ type semt struct {
 	sem_pad2  [2]uint64
 }
 
-// Relibc's sigset_t is a single c_ulonglong (8 bytes), not the
-// 128-byte bitmask that glibc uses. Match that exactly so sigprocmask
-// and the sa_mask field inside sigactiont have the right size.
+// Relibc's sigset_t is a single c_ulonglong (8 bytes), not the 128-byte
+// bitmask that glibc uses. Match that exactly so sigprocmask and the
+// sa_mask field inside sigactiont have the right size.
 type sigset uint64
 
+// Layout matches relibc's struct sigaltstack exactly
+// (relibc/src/header/signal/mod.rs:61-67). Solaris places `ss_size`
+// before `ss_flags`; Redox places `ss_flags` before `ss_size`. Using the
+// wrong order was corrupting sigaltstack state during runtime signal
+// setup.
 type stackt struct {
 	ss_sp     *byte
-	ss_size   uintptr
 	ss_flags  int32
 	pad_cgo_0 [4]byte
+	ss_size   uintptr
 }
 
+// Layout matches relibc's struct siginfo exactly
+// (relibc/src/header/signal/mod.rs:80-92). Differences vs Solaris:
+// - si_errno comes BEFORE si_code (Solaris has signo/code/errno).
+// - Named typed fields (si_pid, si_uid, si_addr, si_status, si_value)
+//   instead of a 240-byte opaque __data blob.
+// Reading si_code at the Solaris offset returned si_errno, and
+// reading si_addr from __data[0] returned garbage.
 type siginfo struct {
-	si_signo int32
-	si_code  int32
-	si_errno int32
-	si_pad   int32
-	__data   [240]byte
+	si_signo  int32
+	si_errno  int32
+	si_code   int32
+	si_pid    int32
+	si_uid    int32
+	pad_cgo_0 [4]byte
+	si_addr   uint64
+	si_status int32
+	pad_cgo_1 [4]byte
+	si_value  [8]byte // sigval union (int or ptr)
 }
 
 // Layout matches relibc's `struct sigaction` exactly
-// (src/header/signal/mod.rs):
+// (relibc/src/header/signal/mod.rs:51-59):
 //
 //	sa_handler:  Option<extern "C" fn(c_int)>    // 8 bytes
 //	sa_flags:    c_int                           // 4 bytes + 4 pad
@@ -171,24 +189,49 @@ type sigactiont struct {
 	sa_mask     sigset
 }
 
-type fpregset struct {
-	fp_reg_set [528]byte
-}
-
+// Layout matches Redox relibc's mcontext on x86_64 exactly
+// (relibc/src/header/signal/redox.rs:149-172). Redox stores per-thread
+// ymm_upper+fxsave state inline, then a non-Solaris order of named
+// general-purpose registers ending with rflags/rip/rsp. Solaris's
+// gregs[28]int64 + fpregs[528]byte layout does NOT match, and using it
+// caused rip/rsp reads in signal handlers to return the wrong words.
 type mcontext struct {
-	gregs  [28]int64
-	fpregs fpregset
+	ymm_upper [16][2]uint64 // 256 bytes
+	fxsave    [29][2]uint64 // 464 bytes (r15..rbx of fxsave "available" slots live here in relibc)
+	r15       uint64
+	r14       uint64
+	r13       uint64
+	r12       uint64
+	rbp       uint64
+	rbx       uint64
+	r11       uint64
+	r10       uint64
+	r9        uint64
+	r8        uint64
+	rax       uint64
+	rcx       uint64
+	rdx       uint64
+	rsi       uint64
+	rdi       uint64
+	rflags    uint64
+	rip       uint64
+	rsp       uint64
 }
 
+// Layout matches Redox relibc's ucontext exactly
+// (relibc/src/header/signal/redox.rs:120-139). Solaris's ucontext has
+// {uc_flags u64, uc_link, uc_sigmask (128B), uc_stack, uc_mcontext{...}}.
+// Redox is {_pad u64, uc_link, uc_stack, uc_sigmask (8B), _sival u64,
+// _sigcode u32, _signum u32, uc_mcontext}. The prefix is exactly 64 bytes.
 type ucontext struct {
-	uc_flags    uint64
+	_pad        uint64
 	uc_link     *ucontext
-	uc_sigmask  sigset
 	uc_stack    stackt
-	pad_cgo_0   [8]byte
+	uc_sigmask  sigset
+	_sival      uint64
+	_sigcode    uint32
+	_signum     uint32
 	uc_mcontext mcontext
-	uc_filler   [5]int64
-	pad_cgo_1   [8]byte
 }
 
 type timespec struct {
@@ -216,14 +259,6 @@ type itimerval struct {
 	it_value    timeval
 }
 
-type portevent struct {
-	portev_events int32
-	portev_source uint16
-	portev_pad    uint16
-	portev_object uint64
-	portev_user   *byte
-}
-
 // Redox pthread_t is *mut c_void (pointer-sized); Solaris was uint32.
 type pthread uintptr
 
@@ -237,52 +272,26 @@ type pthreadattr struct {
 	_ [64]byte
 }
 
+// Layout matches relibc's struct stat exactly
+// (relibc/src/header/sys_stat/mod.rs:59-81). Differences vs Solaris:
+// - st_nlink is c_ulong (u64 on 64-bit), not u32.
+// - st_blksize is c_long (i64), not i32.
+// - Field order: {dev, ino, nlink, mode, uid, gid, rdev, size, blksize,
+//   blocks, atim, mtim, ctim, _pad[24]} — no st_fstype trailer.
 type stat struct {
 	st_dev     uint64
 	st_ino     uint64
+	st_nlink   uint64
 	st_mode    uint32
-	st_nlink   uint32
 	st_uid     uint32
 	st_gid     uint32
+	pad_cgo_0  [4]byte
 	st_rdev    uint64
 	st_size    int64
+	st_blksize int64
+	st_blocks  int64
 	st_atim    timespec
 	st_mtim    timespec
 	st_ctim    timespec
-	st_blksize int32
-	pad_cgo_0  [4]byte
-	st_blocks  int64
-	st_fstype  [16]int8
+	_pad       [24]int8
 }
-
-// created by cgo -cdefs and then converted to Go
-// cgo -cdefs defs_redox.go defs_redox_amd64.go
-
-const (
-	_REG_RDI    = 0x8
-	_REG_RSI    = 0x9
-	_REG_RDX    = 0xc
-	_REG_RCX    = 0xd
-	_REG_R8     = 0x7
-	_REG_R9     = 0x6
-	_REG_R10    = 0x5
-	_REG_R11    = 0x4
-	_REG_R12    = 0x3
-	_REG_R13    = 0x2
-	_REG_R14    = 0x1
-	_REG_R15    = 0x0
-	_REG_RBP    = 0xa
-	_REG_RBX    = 0xb
-	_REG_RAX    = 0xe
-	_REG_GS     = 0x17
-	_REG_FS     = 0x16
-	_REG_ES     = 0x18
-	_REG_DS     = 0x19
-	_REG_TRAPNO = 0xf
-	_REG_ERR    = 0x10
-	_REG_RIP    = 0x11
-	_REG_CS     = 0x12
-	_REG_RFLAGS = 0x13
-	_REG_RSP    = 0x14
-	_REG_SS     = 0x15
-)

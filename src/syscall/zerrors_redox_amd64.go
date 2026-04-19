@@ -656,13 +656,17 @@ const (
 	PROT_NONE                     = 0x0
 	PROT_READ                     = 0x1
 	PROT_WRITE                    = 0x2
-	RLIMIT_AS                     = 0x6
-	RLIMIT_CORE                   = 0x4
-	RLIMIT_CPU                    = 0x0
-	RLIMIT_DATA                   = 0x2
-	RLIMIT_FSIZE                  = 0x1
-	RLIMIT_NOFILE                 = 0x5
-	RLIMIT_STACK                  = 0x3
+	// Redox RLIMIT_* values match Linux (relibc/src/header/sys_resource/mod.rs).
+	RLIMIT_CPU                    = 0
+	RLIMIT_FSIZE                  = 1
+	RLIMIT_DATA                   = 2
+	RLIMIT_STACK                  = 3
+	RLIMIT_CORE                   = 4
+	RLIMIT_RSS                    = 5
+	RLIMIT_NPROC                  = 6
+	RLIMIT_NOFILE                 = 7
+	RLIMIT_MEMLOCK                = 8
+	RLIMIT_AS                     = 9
 	RLIM_INFINITY                 = -0x3
 	RTAX_AUTHOR                   = 0x6
 	RTAX_BRD                      = 0x7

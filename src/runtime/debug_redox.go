@@ -21,6 +21,30 @@ func dprintRaw(fd int, b []byte) {
 	redoxSyscall6(_SYS_WRITE, uintptr(fd), uintptr(unsafe.Pointer(&b[0])), uintptr(len(b)), 0, 0, 0)
 }
 
+// dprintRawDec writes v as decimal followed by suffix, to fd.
+//
+//go:nosplit
+//go:nowritebarrierrec
+func dprintRawDec(fd int, v uintptr, suffix []byte) {
+	var buf [24]byte
+	i := 23
+	if v == 0 {
+		buf[i] = '0'
+	}
+	for v > 0 && i >= 0 {
+		buf[i] = byte('0' + v%10)
+		v /= 10
+		if v > 0 {
+			i--
+		}
+	}
+	const _SYS_WRITE = 0x21000004
+	redoxSyscall6(_SYS_WRITE, uintptr(fd), uintptr(unsafe.Pointer(&buf[i])), uintptr(24-i), 0, 0, 0)
+	if len(suffix) > 0 {
+		redoxSyscall6(_SYS_WRITE, uintptr(fd), uintptr(unsafe.Pointer(&suffix[0])), uintptr(len(suffix)), 0, 0, 0)
+	}
+}
+
 //go:nosplit
 //go:nowritebarrierrec
 func dprintRawHex(fd int, v uintptr) {
