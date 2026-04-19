@@ -72,12 +72,4 @@ var sigtable = [...]sigTabT{
 	/* 62 */ {_SigNotify, "real time signal"},
 	/* 63 */ {_SigNotify, "real time signal"},
 	/* 64 */ {_SigNotify, "real time signal"},
-	/* 65 */ {_SigNotify, "real time signal"},
-	/* 66 */ {_SigNotify, "real time signal"},
-	/* 67 */ {_SigNotify, "real time signal"},
-	/* 68 */ {_SigNotify, "real time signal"},
-	/* 69 */ {_SigNotify, "real time signal"},
-	/* 70 */ {_SigNotify, "real time signal"},
-	/* 71 */ {_SigNotify, "real time signal"},
-	/* 72 */ {_SigNotify, "real time signal"},
 }
