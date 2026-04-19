@@ -98,15 +98,33 @@ skiperrno1:
 	MOVQ	40(R11), R9
 skipargs:
 
-	// Call SysV function. Relibc's fcntl (and possibly others) is
-	// declared variadic, so the SysV ABI requires AL to hold the number
-	// of SSE/XMM registers used for varargs. We always pass zero SSE
-	// args, so move the function pointer out of AX and zero AX (AL in
-	// particular) before CALL. Solaris got away without this because
-	// Solaris libc didn't treat fcntl as variadic.
+	// Call SysV function. Three things to get right before CALL R11:
+	//
+	// 1. Variadic AL. Relibc's fcntl (and possibly others) is declared
+	//    variadic; SysV requires AL to hold the number of SSE/XMM
+	//    registers used for varargs. We always pass zero SSE args, so
+	//    move the fn pointer out of AX and zero AX (AL in particular)
+	//    before CALL. Solaris got away without this because Solaris libc
+	//    didn't treat fcntl as variadic.
+	//
+	// 2. Stack alignment. SysV AMD64 requires RSP at function entry to
+	//    satisfy (RSP-8) % 16 == 0 — i.e. RSP % 16 == 8. The Go
+	//    assembler auto-emits PUSHQ BP / MOVQ SP, BP for NOSPLIT,$0
+	//    (frame-pointer chain for traceback), then our explicit PUSHQ
+	//    DI adds another 8; together that's 16 bytes pushed, which
+	//    *preserves* alignment rather than flipping it. So at our CALL
+	//    R11 the callee receives RSP % 16 == 0, not 8. Rust/LLVM-
+	//    compiled relibc freely emits `movaps %xmm*, disp(%rbp)` for
+	//    stack spills, and those #GP-fault on a misaligned %rbp. Solaris
+	//    libc didn't hit this because it spills with MOVUPS (unaligned).
+	//
+	// Compensate by subtracting 8 here (and adding 8 back after the
+	// POPQ DI below), flipping RSP back to the SysV-expected slot.
+	SUBQ	$8, SP
 	MOVQ	AX, R11
 	XORL	AX, AX
 	CALL	R11
+	ADDQ	$8, SP
 
 	// Return result
 	POPQ	DI
