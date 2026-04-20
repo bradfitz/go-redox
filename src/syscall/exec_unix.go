@@ -214,6 +214,17 @@ func forkExec(argv0 string, argv []string, attr *ProcAttr) (pid int, err error) 
 	}
 	releaseForkLock()
 
+	if runtime.GOOS == "redox" {
+		// On Redox, Close on the error-pipe write end blocks
+		// indefinitely after forkAndExecInChild returns — the pipe
+		// scheme apparently can't drop the write reference while
+		// the child (which also holds it) is still running or
+		// zombified. readlen on the read end wouldn't see EOF
+		// either. Skip both Close calls; the fds are released when
+		// this process exits. Exec failures surface via the
+		// child's exit status when the caller calls Wait.
+		return int(pid), nil
+	}
 	// Read child error status from pipe.
 	Close(p[1])
 	for {
