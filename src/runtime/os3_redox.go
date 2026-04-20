@@ -6,7 +6,6 @@ package runtime
 
 import (
 	"internal/abi"
-	"internal/goarch"
 	"internal/runtime/atomic"
 	"unsafe"
 )
@@ -609,40 +608,14 @@ func osyield() {
 var executablePath string
 
 func sysargs(argc int32, argv **byte) {
-	n := argc + 1
-
-	// skip over argv, envp to get to auxv
-	for argv_index(argv, n) != nil {
-		n++
-	}
-
-	// skip NULL separator
-	n++
-
-	// now argv+n is auxv
-	auxvp := (*[1 << 28]uintptr)(add(unsafe.Pointer(argv), uintptr(n)*goarch.PtrSize))
-	pairs := sysauxv(auxvp[:])
-	auxv = auxvp[: pairs*2 : pairs*2]
-}
-
-const (
-	_AT_NULL         = 0    // Terminates the vector
-	_AT_PAGESZ       = 6    // Page size in bytes
-	_AT_SUN_EXECNAME = 2014 // exec() path name
-)
-
-func sysauxv(auxv []uintptr) (pairs int) {
-	var i int
-	for i = 0; auxv[i] != _AT_NULL; i += 2 {
-		tag, val := auxv[i], auxv[i+1]
-		switch tag {
-		case _AT_PAGESZ:
-			physPageSize = val
-		case _AT_SUN_EXECNAME:
-			executablePath = gostringnocopy((*byte)(unsafe.Pointer(val)))
-		}
-	}
-	return i / 2
+	// On Redox, relibc_start_v1 hands us argv and envp as separate
+	// heap-allocated arrays (not contiguous on the stack as on Linux).
+	// There is no auxv at the end of argv — the memory past argv[argc]
+	// is uninitialized. Reading it produced intermittent garbage
+	// (famously physPageSize=6), so we leave auxv empty. osinit()'s
+	// sysconf(_SC_PAGESIZE) fallback populates physPageSize reliably,
+	// and executable_redox.go falls back to Args[0] for the exe path.
+	auxv = nil
 }
 
 // sigPerThreadSyscall is only used on linux, so we assign a bogus signal

@@ -15,22 +15,25 @@ var executablePath string // set by sysauxv in ../runtime/os3_redox.go
 var initCwd, initCwdErr = Getwd()
 
 func executable() (string, error) {
+	// Preferred: the AT_EXECFN auxv value (captured in os3_redox.go).
+	// Fallback: argv[0], resolved against cwd if not absolute. Redox
+	// relibc does not export getexecname, and our syscall stub returns
+	// ENOSYS, so we don't bother calling it.
 	path := executablePath
-	if len(path) == 0 {
-		path, err := syscall.Getexecname()
-		if err != nil {
-			return path, err
-		}
+	if path == "" && len(Args) > 0 {
+		path = Args[0]
 	}
-	if len(path) > 0 && path[0] != '/' {
-		if initCwdErr != nil {
-			return path, initCwdErr
-		}
-		if len(path) > 2 && path[0:2] == "./" {
-			// skip "./"
-			path = path[2:]
-		}
-		return initCwd + "/" + path, nil
+	if path == "" {
+		return "", syscall.ENOSYS
 	}
-	return path, nil
+	if path[0] == '/' {
+		return path, nil
+	}
+	if initCwdErr != nil {
+		return path, initCwdErr
+	}
+	if len(path) > 2 && path[0:2] == "./" {
+		path = path[2:]
+	}
+	return initCwd + "/" + path, nil
 }
