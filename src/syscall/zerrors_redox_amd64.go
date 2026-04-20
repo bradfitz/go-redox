@@ -1070,129 +1070,140 @@ const (
 )
 
 // Errors
+// Errno values from relibc/src/header/errno/mod.rs (Linux-style
+// numbering; NOT the Solaris layout we cloned from). Fixing these
+// matters: e.g. ENAMETOOLONG=36 on Redox but the Solaris clone had 78,
+// so Redox-originated ENAMETOOLONG was parsed by Go as EIDRM, which
+// broke TestGetwdDeep because errors.Is(err, ENAMETOOLONG) was never
+// true for long-path stat failures.
 const (
-	E2BIG           = Errno(0x7)
-	EACCES          = Errno(0xd)
-	EADDRINUSE      = Errno(0x7d)
-	EADDRNOTAVAIL   = Errno(0x7e)
-	EADV            = Errno(0x44)
-	EAFNOSUPPORT    = Errno(0x7c)
-	EAGAIN          = Errno(0xb)
-	EALREADY        = Errno(0x95)
-	EBADE           = Errno(0x32)
-	EBADF           = Errno(0x9)
-	EBADFD          = Errno(0x51)
-	EBADMSG         = Errno(0x4d)
-	EBADR           = Errno(0x33)
-	EBADRQC         = Errno(0x36)
-	EBADSLT         = Errno(0x37)
-	EBFONT          = Errno(0x39)
-	EBUSY           = Errno(0x10)
-	ECANCELED       = Errno(0x2f)
-	ECHILD          = Errno(0xa)
-	ECHRNG          = Errno(0x25)
-	ECOMM           = Errno(0x46)
-	ECONNABORTED    = Errno(0x82)
-	ECONNREFUSED    = Errno(0x92)
-	ECONNRESET      = Errno(0x83)
-	EDEADLK         = Errno(0x2d)
-	EDEADLOCK       = Errno(0x38)
-	EDESTADDRREQ    = Errno(0x60)
-	EDOM            = Errno(0x21)
-	EDQUOT          = Errno(0x31)
-	EEXIST          = Errno(0x11)
-	EFAULT          = Errno(0xe)
-	EFBIG           = Errno(0x1b)
-	EHOSTDOWN       = Errno(0x93)
-	EHOSTUNREACH    = Errno(0x94)
-	EIDRM           = Errno(0x24)
-	EILSEQ          = Errno(0x58)
-	EINPROGRESS     = Errno(0x96)
-	EINTR           = Errno(0x4)
-	EINVAL          = Errno(0x16)
-	EIO             = Errno(0x5)
-	EISCONN         = Errno(0x85)
-	EISDIR          = Errno(0x15)
-	EL2HLT          = Errno(0x2c)
-	EL2NSYNC        = Errno(0x26)
-	EL3HLT          = Errno(0x27)
-	EL3RST          = Errno(0x28)
-	ELIBACC         = Errno(0x53)
-	ELIBBAD         = Errno(0x54)
-	ELIBEXEC        = Errno(0x57)
-	ELIBMAX         = Errno(0x56)
-	ELIBSCN         = Errno(0x55)
-	ELNRNG          = Errno(0x29)
-	ELOCKUNMAPPED   = Errno(0x48)
-	ELOOP           = Errno(0x5a)
-	EMFILE          = Errno(0x18)
-	EMLINK          = Errno(0x1f)
-	EMSGSIZE        = Errno(0x61)
-	EMULTIHOP       = Errno(0x4a)
-	ENAMETOOLONG    = Errno(0x4e)
-	ENETDOWN        = Errno(0x7f)
-	ENETRESET       = Errno(0x81)
-	ENETUNREACH     = Errno(0x80)
-	ENFILE          = Errno(0x17)
-	ENOANO          = Errno(0x35)
-	ENOBUFS         = Errno(0x84)
-	ENOCSI          = Errno(0x2b)
-	ENODATA         = Errno(0x3d)
-	ENODEV          = Errno(0x13)
-	ENOENT          = Errno(0x2)
-	ENOEXEC         = Errno(0x8)
-	ENOLCK          = Errno(0x2e)
-	ENOLINK         = Errno(0x43)
-	ENOMEM          = Errno(0xc)
-	ENOMSG          = Errno(0x23)
-	ENONET          = Errno(0x40)
-	ENOPKG          = Errno(0x41)
-	ENOPROTOOPT     = Errno(0x63)
-	ENOSPC          = Errno(0x1c)
-	ENOSR           = Errno(0x3f)
-	ENOSTR          = Errno(0x3c)
-	ENOSYS          = Errno(0x59)
-	ENOTACTIVE      = Errno(0x49)
-	ENOTBLK         = Errno(0xf)
-	ENOTCONN        = Errno(0x86)
-	ENOTDIR         = Errno(0x14)
-	ENOTEMPTY       = Errno(0x5d)
-	ENOTRECOVERABLE = Errno(0x3b)
-	ENOTSOCK        = Errno(0x5f)
-	ENOTSUP         = Errno(0x30)
-	ENOTTY          = Errno(0x19)
-	ENOTUNIQ        = Errno(0x50)
-	ENXIO           = Errno(0x6)
-	EOPNOTSUPP      = Errno(0x7a)
-	EOVERFLOW       = Errno(0x4f)
-	EOWNERDEAD      = Errno(0x3a)
-	EPERM           = Errno(0x1)
-	EPFNOSUPPORT    = Errno(0x7b)
-	EPIPE           = Errno(0x20)
-	EPROTO          = Errno(0x47)
-	EPROTONOSUPPORT = Errno(0x78)
-	EPROTOTYPE      = Errno(0x62)
-	ERANGE          = Errno(0x22)
-	EREMCHG         = Errno(0x52)
-	EREMOTE         = Errno(0x42)
-	ERESTART        = Errno(0x5b)
-	EROFS           = Errno(0x1e)
-	ESHUTDOWN       = Errno(0x8f)
-	ESOCKTNOSUPPORT = Errno(0x79)
-	ESPIPE          = Errno(0x1d)
-	ESRCH           = Errno(0x3)
-	ESRMNT          = Errno(0x45)
-	ESTALE          = Errno(0x97)
-	ESTRPIPE        = Errno(0x5c)
-	ETIME           = Errno(0x3e)
-	ETIMEDOUT       = Errno(0x91)
-	ETOOMANYREFS    = Errno(0x90)
-	ETXTBSY         = Errno(0x1a)
-	EUNATCH         = Errno(0x2a)
-	EUSERS          = Errno(0x5e)
-	EWOULDBLOCK     = Errno(0xb)
-	EXDEV           = Errno(0x12)
-	EXFULL          = Errno(0x34)
+	EPERM           = Errno(1)
+	ENOENT          = Errno(2)
+	ESRCH           = Errno(3)
+	EINTR           = Errno(4)
+	EIO             = Errno(5)
+	ENXIO           = Errno(6)
+	E2BIG           = Errno(7)
+	ENOEXEC         = Errno(8)
+	EBADF           = Errno(9)
+	ECHILD          = Errno(10)
+	EAGAIN          = Errno(11)
+	EWOULDBLOCK     = EAGAIN
+	ENOMEM          = Errno(12)
+	EACCES          = Errno(13)
+	EFAULT          = Errno(14)
+	ENOTBLK         = Errno(15)
+	EBUSY           = Errno(16)
+	EEXIST          = Errno(17)
+	EXDEV           = Errno(18)
+	ENODEV          = Errno(19)
+	ENOTDIR         = Errno(20)
+	EISDIR          = Errno(21)
+	EINVAL          = Errno(22)
+	ENFILE          = Errno(23)
+	EMFILE          = Errno(24)
+	ENOTTY          = Errno(25)
+	ETXTBSY         = Errno(26)
+	EFBIG           = Errno(27)
+	ENOSPC          = Errno(28)
+	ESPIPE          = Errno(29)
+	EROFS           = Errno(30)
+	EMLINK          = Errno(31)
+	EPIPE           = Errno(32)
+	EDOM            = Errno(33)
+	ERANGE          = Errno(34)
+	EDEADLK         = Errno(35)
+	ENAMETOOLONG    = Errno(36)
+	ENOLCK          = Errno(37)
+	ENOSYS          = Errno(38)
+	ENOTEMPTY       = Errno(39)
+	ELOOP           = Errno(40)
+	ENOMSG          = Errno(42)
+	EIDRM           = Errno(43)
+	ECHRNG          = Errno(44)
+	EL2NSYNC        = Errno(45)
+	EL3HLT          = Errno(46)
+	EL3RST          = Errno(47)
+	ELNRNG          = Errno(48)
+	EUNATCH         = Errno(49)
+	ENOCSI          = Errno(50)
+	EL2HLT          = Errno(51)
+	EBADE           = Errno(52)
+	EBADR           = Errno(53)
+	EXFULL          = Errno(54)
+	ENOANO          = Errno(55)
+	EBADRQC         = Errno(56)
+	EBADSLT         = Errno(57)
+	EDEADLOCK       = Errno(58)
+	EBFONT          = Errno(59)
+	ENOSTR          = Errno(60)
+	ENODATA         = Errno(61)
+	ETIME           = Errno(62)
+	ENOSR           = Errno(63)
+	ENONET          = Errno(64)
+	ENOPKG          = Errno(65)
+	EREMOTE         = Errno(66)
+	ENOLINK         = Errno(67)
+	EADV            = Errno(68)
+	ESRMNT          = Errno(69)
+	ECOMM           = Errno(70)
+	EPROTO          = Errno(71)
+	EMULTIHOP       = Errno(72)
+	EDOTDOT         = Errno(73)
+	EBADMSG         = Errno(74)
+	EOVERFLOW       = Errno(75)
+	ENOTUNIQ        = Errno(76)
+	EBADFD          = Errno(77)
+	EREMCHG         = Errno(78)
+	ELIBACC         = Errno(79)
+	ELIBBAD         = Errno(80)
+	ELIBSCN         = Errno(81)
+	ELIBMAX         = Errno(82)
+	ELIBEXEC        = Errno(83)
+	EILSEQ          = Errno(84)
+	ERESTART        = Errno(85)
+	ESTRPIPE        = Errno(86)
+	EUSERS          = Errno(87)
+	ENOTSOCK        = Errno(88)
+	EDESTADDRREQ    = Errno(89)
+	EMSGSIZE        = Errno(90)
+	EPROTOTYPE      = Errno(91)
+	ENOPROTOOPT     = Errno(92)
+	EPROTONOSUPPORT = Errno(93)
+	ESOCKTNOSUPPORT = Errno(94)
+	EOPNOTSUPP      = Errno(95)
+	ENOTSUP         = EOPNOTSUPP
+	EPFNOSUPPORT    = Errno(96)
+	EAFNOSUPPORT    = Errno(97)
+	EADDRINUSE      = Errno(98)
+	EADDRNOTAVAIL   = Errno(99)
+	ENETDOWN        = Errno(100)
+	ENETUNREACH     = Errno(101)
+	ENETRESET       = Errno(102)
+	ECONNABORTED    = Errno(103)
+	ECONNRESET      = Errno(104)
+	ENOBUFS         = Errno(105)
+	EISCONN         = Errno(106)
+	ENOTCONN        = Errno(107)
+	ESHUTDOWN       = Errno(108)
+	ETOOMANYREFS    = Errno(109)
+	ETIMEDOUT       = Errno(110)
+	ECONNREFUSED    = Errno(111)
+	EHOSTDOWN       = Errno(112)
+	EHOSTUNREACH    = Errno(113)
+	EALREADY        = Errno(114)
+	EINPROGRESS     = Errno(115)
+	ESTALE          = Errno(116)
+	EDQUOT          = Errno(122)
+	ECANCELED       = Errno(125)
+	EOWNERDEAD      = Errno(130)
+	ENOTRECOVERABLE = Errno(131)
+
+	// Solaris names we kept exporting; map to something sensible on
+	// Redox or just drop. ELOCKUNMAPPED and ENOTACTIVE don't exist in
+	// relibc; alias to EINVAL so code referencing them still compiles.
+	ELOCKUNMAPPED = EINVAL
+	ENOTACTIVE    = EINVAL
 )
 
 // Signals
@@ -1242,24 +1253,26 @@ const (
 	SIGXRES    = Signal(0x26)
 )
 
-// Error table
+// Error table — strings match relibc's STR_ERROR
+// (relibc/src/header/errno/mod.rs:181) so Errno.Error() produces
+// output consistent with what strerror() would return in the guest.
 var errors = [...]string{
-	1:   "not owner",
+	1:   "operation not permitted",
 	2:   "no such file or directory",
 	3:   "no such process",
 	4:   "interrupted system call",
 	5:   "I/O error",
 	6:   "no such device or address",
-	7:   "arg list too long",
+	7:   "argument list too long",
 	8:   "exec format error",
 	9:   "bad file number",
 	10:  "no child processes",
 	11:  "resource temporarily unavailable",
-	12:  "not enough space",
+	12:  "out of memory",
 	13:  "permission denied",
 	14:  "bad address",
 	15:  "block device required",
-	16:  "device busy",
+	16:  "device or resource busy",
 	17:  "file exists",
 	18:  "cross-device link",
 	19:  "no such device",
@@ -1276,37 +1289,36 @@ var errors = [...]string{
 	30:  "read-only file system",
 	31:  "too many links",
 	32:  "broken pipe",
-	33:  "argument out of domain",
-	34:  "result too large",
-	35:  "no message of desired type",
-	36:  "identifier removed",
-	37:  "channel number out of range",
-	38:  "level 2 not synchronized",
-	39:  "level 3 halted",
-	40:  "level 3 reset",
-	41:  "link number out of range",
-	42:  "protocol driver not attached",
-	43:  "no CSI structure available",
-	44:  "level 2 halted",
-	45:  "deadlock situation detected/avoided",
-	46:  "no record locks available",
-	47:  "operation canceled",
-	48:  "operation not supported",
-	49:  "disc quota exceeded",
-	50:  "bad exchange descriptor",
-	51:  "bad request descriptor",
-	52:  "message tables full",
-	53:  "anode table overflow",
-	54:  "bad request code",
-	55:  "invalid slot",
-	56:  "file locking deadlock",
-	57:  "bad font file format",
-	58:  "owner of the lock died",
-	59:  "lock is not recoverable",
-	60:  "not a stream device",
+	33:  "math argument out of domain of func",
+	34:  "math result not representable",
+	35:  "resource deadlock would occur",
+	36:  "file name too long",
+	37:  "no record locks available",
+	38:  "function not implemented",
+	39:  "directory not empty",
+	40:  "too many symbolic links encountered",
+	42:  "no message of desired type",
+	43:  "identifier removed",
+	44:  "channel number out of range",
+	45:  "level 2 not synchronized",
+	46:  "level 3 halted",
+	47:  "level 3 reset",
+	48:  "link number out of range",
+	49:  "protocol driver not attached",
+	50:  "no CSI structure available",
+	51:  "level 2 halted",
+	52:  "invalid exchange",
+	53:  "invalid request descriptor",
+	54:  "exchange full",
+	55:  "no anode",
+	56:  "invalid request code",
+	57:  "invalid slot",
+	58:  "resource deadlock would occur",
+	59:  "bad font file format",
+	60:  "device not a stream",
 	61:  "no data available",
 	62:  "timer expired",
-	63:  "out of stream resources",
+	63:  "out of streams resources",
 	64:  "machine is not on the network",
 	65:  "package not installed",
 	66:  "object is remote",
@@ -1315,56 +1327,55 @@ var errors = [...]string{
 	69:  "srmount error",
 	70:  "communication error on send",
 	71:  "protocol error",
-	72:  "locked lock was unmapped ",
-	73:  "facility is not active",
-	74:  "multihop attempted",
-	77:  "not a data message",
-	78:  "file name too long",
-	79:  "value too large for defined data type",
-	80:  "name not unique on network",
-	81:  "file descriptor in bad state",
-	82:  "remote address changed",
-	83:  "can not access a needed shared library",
-	84:  "accessing a corrupted shared library",
-	85:  ".lib section in a.out corrupted",
-	86:  "attempting to link in more shared libraries than system limit",
-	87:  "can not exec a shared library directly",
-	88:  "illegal byte sequence",
-	89:  "operation not applicable",
-	90:  "number of symbolic links encountered during path name traversal exceeds MAXSYMLINKS",
-	91:  "error 91",
-	92:  "error 92",
-	93:  "directory not empty",
-	94:  "too many users",
-	95:  "socket operation on non-socket",
-	96:  "destination address required",
-	97:  "message too long",
-	98:  "protocol wrong type for socket",
-	99:  "option not supported by protocol",
-	120: "protocol not supported",
-	121: "socket type not supported",
-	122: "operation not supported on transport endpoint",
-	123: "protocol family not supported",
-	124: "address family not supported by protocol family",
-	125: "address already in use",
-	126: "cannot assign requested address",
-	127: "network is down",
-	128: "network is unreachable",
-	129: "network dropped connection because of reset",
-	130: "software caused connection abort",
-	131: "connection reset by peer",
-	132: "no buffer space available",
-	133: "transport endpoint is already connected",
-	134: "transport endpoint is not connected",
-	143: "cannot send after socket shutdown",
-	144: "too many references: cannot splice",
-	145: "connection timed out",
-	146: "connection refused",
-	147: "host is down",
-	148: "no route to host",
-	149: "operation already in progress",
-	150: "operation now in progress",
-	151: "stale NFS file handle",
+	72:  "multihop attempted",
+	73:  "RFS specific error",
+	74:  "not a data message",
+	75:  "value too large for defined data type",
+	76:  "name not unique on network",
+	77:  "file descriptor in bad state",
+	78:  "remote address changed",
+	79:  "can not access a needed shared library",
+	80:  "accessing a corrupted shared library",
+	81:  ".lib section in a.out corrupted",
+	82:  "attempting to link in too many shared libraries",
+	83:  "cannot exec a shared library directly",
+	84:  "illegal byte sequence",
+	85:  "interrupted system call should be restarted",
+	86:  "streams pipe error",
+	87:  "too many users",
+	88:  "socket operation on non-socket",
+	89:  "destination address required",
+	90:  "message too long",
+	91:  "protocol wrong type for socket",
+	92:  "protocol not available",
+	93:  "protocol not supported",
+	94:  "socket type not supported",
+	95:  "operation not supported on transport endpoint",
+	96:  "protocol family not supported",
+	97:  "address family not supported by protocol",
+	98:  "address already in use",
+	99:  "cannot assign requested address",
+	100: "network is down",
+	101: "network is unreachable",
+	102: "network dropped connection because of reset",
+	103: "software caused connection abort",
+	104: "connection reset by peer",
+	105: "no buffer space available",
+	106: "transport endpoint is already connected",
+	107: "transport endpoint is not connected",
+	108: "cannot send after transport endpoint shutdown",
+	109: "too many references: cannot splice",
+	110: "connection timed out",
+	111: "connection refused",
+	112: "host is down",
+	113: "no route to host",
+	114: "operation already in progress",
+	115: "operation now in progress",
+	116: "stale NFS file handle",
+	122: "quota exceeded",
+	125: "operation canceled",
+	130: "owner died",
+	131: "state not recoverable",
 }
 
 // Signal table

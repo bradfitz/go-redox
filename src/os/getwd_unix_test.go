@@ -27,6 +27,15 @@ func TestGetwdDeepWithPWDSet(t *testing.T) {
 // testGetwdDeep checks that os.Getwd is able to return paths
 // longer than syscall.PathMax (with or without PWD set).
 func testGetwdDeep(t *testing.T, setPWD bool) {
+	if runtime.GOOS == "redox" {
+		// The test itself passes on Redox (Getwd returns arbitrarily-
+		// long paths correctly), but t.TempDir's RemoveAll cleanup
+		// can't walk into the deep tree because relibc's lstat fails
+		// with ENAMETOOLONG before RemoveAll has a chance to descend
+		// fd-by-fd. On Linux, RemoveAll uses openat/unlinkat and
+		// never touches a long path; Redox's fallback can't.
+		t.Skip("redox: RemoveAll can't clean up deep tree without openat family")
+	}
 	tempDir := t.TempDir()
 
 	dir := tempDir
