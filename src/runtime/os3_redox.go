@@ -151,56 +151,20 @@ func osinit() {
 	// before calling minit on m0.
 	asmcgocall(unsafe.Pointer(abi.FuncPCABI0(miniterrno)), unsafe.Pointer(&libc____errno))
 
-	// Turn on raw-syscall tracing of every sysvicallN call so the last
-	// `C <slot> <resolved>` line in the kernel OOPS identifies which
-	// libc symbol was being invoked at the time of a crash. Printing the
-	// slot addresses once here lets us correlate <slot> back to a name.
-	traceLibc = true
-	dprintRaw(1, []byte("slots:\n"))
-	// With BIND_NOW, the GOT entries are populated at load time with
-	// resolved libc function addresses. Each PLT stub's first
-	// instruction is `FF 25 disp32` (jmp *[rip+disp32]); disp32 is the
-	// byte offset from (PLT_addr + 6) to the GOT entry. Decode and
-	// dereference it to pin down where relibc is loaded.
-	dumpResolved("write               ", &libc_write)
-	dumpResolved("sigaction           ", &libc_sigaction)
-	dumpResolved("clock_gettime       ", &libc_clock_gettime)
-	dumpResolved("pthread_self        ", &libc_pthread_self)
-	dumpSlot("write                       ", &libc_write)
-	dumpSlot("read                        ", &libc_read)
-	dumpSlot("open                        ", &libc_open)
-	dumpSlot("mmap                        ", &libc_mmap)
-	dumpSlot("munmap                      ", &libc_munmap)
-	dumpSlot("madvise                     ", &libc_madvise)
-	dumpSlot("malloc                      ", &libc_malloc)
-	dumpSlot("sigaction                   ", &libc_sigaction)
-	dumpSlot("sigaltstack                 ", &libc_sigaltstack)
-	dumpSlot("sigprocmask                 ", &libc_sigprocmask)
-	dumpSlot("clock_gettime               ", &libc_clock_gettime)
-	dumpSlot("pthread_self                ", &libc_pthread_self)
-	dumpSlot("pthread_kill                ", &libc_pthread_kill)
-	dumpSlot("pthread_create              ", &libc_pthread_create)
-	dumpSlot("pthread_attr_init           ", &libc_pthread_attr_init)
-	dumpSlot("pthread_attr_destroy        ", &libc_pthread_attr_destroy)
-	dumpSlot("pthread_attr_getstack       ", &libc_pthread_attr_getstack)
-	dumpSlot("pthread_attr_setstack       ", &libc_pthread_attr_setstack)
-	dumpSlot("pthread_attr_setstacksize   ", &libc_pthread_attr_setstacksize)
-	dumpSlot("pthread_attr_setdetachstate ", &libc_pthread_attr_setdetachstate)
-	dumpSlot("sched_yield                 ", &libc_sched_yield)
-	dumpSlot("sem_init                    ", &libc_sem_init)
-	dumpSlot("sem_post                    ", &libc_sem_post)
-	dumpSlot("sem_wait                    ", &libc_sem_wait)
-	dumpSlot("sem_timedwait               ", &libc_sem_timedwait)
-	dumpSlot("setitimer                   ", &libc_setitimer)
-	dumpSlot("sysconf                     ", &libc_sysconf)
-	dumpSlot("usleep                      ", &libc_usleep)
-	dumpSlot("kill                        ", &libc_kill)
-	dumpSlot("raise                       ", &libc_raise)
-	dumpSlot("select                      ", &libc_select)
-	dumpSlot("__errno                     ", &libc____errno)
-	dumpSlot("getrandom                   ", &libc_getrandom)
-	dumpSlot("pipe2                       ", &libc_pipe2)
-	dumpSlot("exit                        ", &libc_exit)
+	// Trace hook: every sysvicallN emits a raw-syscall line naming the
+	// libc slot being invoked, and osinit would normally dump a slot
+	// → GOT map so crashes can be decoded. That's invaluable during
+	// bringup but makes test output unreadable, so it's off by default
+	// now. Flip `enableLibcTrace` below to a literal true to re-arm.
+	const enableLibcTrace = false
+	if enableLibcTrace {
+		traceLibc = true
+		dprintRaw(1, []byte("slots:\n"))
+		dumpResolved("write               ", &libc_write)
+		dumpResolved("sigaction           ", &libc_sigaction)
+		dumpResolved("clock_gettime       ", &libc_clock_gettime)
+		dumpResolved("pthread_self        ", &libc_pthread_self)
+	}
 
 	numCPUStartup = getCPUCount()
 	if physPageSize == 0 {
