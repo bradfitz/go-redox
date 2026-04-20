@@ -1056,19 +1056,17 @@ const (
 	VTDLY                         = 0x4000
 	VTIME                         = 0x5
 	VWERASE                       = 0xe
-	WCONTFLG                      = 0xffff
-	WCONTINUED                    = 0x8
-	WCOREFLG                      = 0x80
-	WEXITED                       = 0x1
-	WNOHANG                       = 0x40
-	WNOWAIT                       = 0x80
-	WOPTMASK                      = 0xcf
-	WRAP                          = 0x20000
-	WSIGMASK                      = 0x7f
-	WSTOPFLG                      = 0x7f
-	WSTOPPED                      = 0x4
-	WTRAPPED                      = 0x2
-	WUNTRACED                     = 0x4
+	// Redox-native wait constants (relibc/src/header/sys_wait/mod.rs).
+	// The Solaris-cloned values were wrong; Redox relibc's waitpid
+	// validates the options word against WaitFlags::from_bits and
+	// returns EINVAL for any unknown bit, so e.g. WNOHANG=0x40 would
+	// be rejected rather than taking the non-blocking path.
+	WCONTINUED = 0x8
+	WEXITED    = 0x4
+	WNOHANG    = 0x1
+	WNOWAIT    = 0x01000000
+	WSTOPPED   = 0x2
+	WUNTRACED  = 0x2
 )
 
 // Errors
