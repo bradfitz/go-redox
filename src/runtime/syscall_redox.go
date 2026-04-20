@@ -34,14 +34,20 @@ var (
 //go:linkname syscall_sysvicall6
 //go:cgo_unsafe_args
 func syscall_sysvicall6(fn, nargs, a1, a2, a3, a4, a5, a6 uintptr) (r1, r2, err uintptr) {
+	// On Redox, the entersyscallblock/exitsyscall transition pair
+	// wedges after fork: the first post-fork call completes, but the
+	// second one never returns to Go. The goroutine/m scheduler state
+	// is left inconsistent by the transition under Redox's userspace
+	// fork (relibc fork_impl), so we just do a direct asmcgocall and
+	// skip the scheduler-aware blocking-syscall dance. Short libc
+	// calls (write, read, fcntl, etc.) don't need it; longer ones
+	// like wait4 and select get their own handling if needed.
 	call := libcall{
 		fn:   fn,
 		n:    nargs,
 		args: uintptr(unsafe.Pointer(&a1)),
 	}
-	entersyscallblock()
 	asmcgocall(unsafe.Pointer(&asmsysvicall6x), unsafe.Pointer(&call))
-	exitsyscall()
 	return call.r1, call.r2, call.err
 }
 
@@ -169,9 +175,7 @@ func syscall_gethostname() (name string, err uintptr) {
 		n:    2,
 		args: uintptr(unsafe.Pointer(&args[0])),
 	}
-	entersyscallblock()
 	asmcgocall(unsafe.Pointer(&asmsysvicall6x), unsafe.Pointer(&call))
-	exitsyscall()
 	if call.r1 != 0 {
 		return "", call.err
 	}
@@ -303,9 +307,7 @@ func syscall_syscall(trap, a1, a2, a3 uintptr) (r1, r2, err uintptr) {
 		n:    4,
 		args: uintptr(unsafe.Pointer(&trap)),
 	}
-	entersyscallblock()
 	asmcgocall(unsafe.Pointer(&asmsysvicall6x), unsafe.Pointer(&call))
-	exitsyscall()
 	return call.r1, call.r2, call.err
 }
 
@@ -315,14 +317,18 @@ func syscall_wait4(pid uintptr, wstatus *uint32, options uintptr, rusage unsafe.
 	// Relibc exports waitpid(pid, *stat, options); n=3. The rusage arg
 	// has no analog on Redox and is dropped. Callers that care about
 	// rusage should zero the struct before the call.
+	//
+	// Skip entersyscallblock/exitsyscall (same reasoning as
+	// syscall_sysvicall6). waitpid can block for a long time; we lose
+	// the scheduler-aware handoff, but on Redox the scheduler
+	// transition is itself broken post-fork, so the tradeoff is: work
+	// at all vs. be scheduler-friendly but hang forever.
 	call := libcall{
 		fn:   uintptr(unsafe.Pointer(&libc_wait4)),
 		n:    3,
 		args: uintptr(unsafe.Pointer(&pid)),
 	}
-	entersyscallblock()
 	asmcgocall(unsafe.Pointer(&asmsysvicall6x), unsafe.Pointer(&call))
-	exitsyscall()
 	KeepAlive(wstatus)
 	KeepAlive(rusage)
 	return int(call.r1), call.err
