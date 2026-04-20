@@ -58,6 +58,8 @@ import (
 //go:cgo_import_dynamic libc_usleep usleep "libc.so.6"
 //go:cgo_import_dynamic libc_write write "libc.so.6"
 //go:cgo_import_dynamic libc_pipe2 pipe2 "libc.so.6"
+//go:cgo_import_dynamic libc_redox_cur_procfd_v0 redox_cur_procfd_v0 "libc.so.6"
+//go:cgo_import_dynamic libc_redox_sys_call_v0 redox_sys_call_v0 "libc.so.6"
 
 //go:linkname libc_relibc_start_v1 libc_relibc_start_v1
 //go:linkname libc_getrandom libc_getrandom
@@ -95,6 +97,8 @@ import (
 //go:linkname libc_usleep libc_usleep
 //go:linkname libc_write libc_write
 //go:linkname libc_pipe2 libc_pipe2
+//go:linkname libc_redox_cur_procfd_v0 libc_redox_cur_procfd_v0
+//go:linkname libc_redox_sys_call_v0 libc_redox_sys_call_v0
 
 var (
 	libc_relibc_start_v1,
@@ -132,7 +136,9 @@ var (
 	libc_sysconf,
 	libc_usleep,
 	libc_write,
-	libc_pipe2 libcFunc
+	libc_pipe2,
+	libc_redox_cur_procfd_v0,
+	libc_redox_sys_call_v0 libcFunc
 )
 
 var sigset_all = sigset(^uint64(0))

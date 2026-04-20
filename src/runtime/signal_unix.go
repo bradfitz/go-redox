@@ -989,6 +989,13 @@ func dieFromSignal(sig uint32) {
 	osyield()
 	osyield()
 
+	// Per-OS fallback for systems where the raise() path above can't
+	// produce WIFSIGNALED. On Redox, relibc's raise is asynchronous and
+	// the signal isn't delivered before we reach this point; the OS
+	// fallback issues ProcCall::Exit(sig<<8) directly. On every other
+	// unix, this is a no-op.
+	dieFromSignalOSFallback(sig)
+
 	// If we are still somehow running, this probably means we're PID 1
 	// immune to signals with default-terminate. Use a shell convention
 	// of exit(128+sig) to mimic the "terminated by signal".
