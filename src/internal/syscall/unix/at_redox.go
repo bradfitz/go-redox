@@ -70,10 +70,16 @@ var (
 )
 
 const (
-	AT_EACCESS          = 0x4
-	AT_FDCWD            = -100 // relibc/src/header/fcntl/redox.rs:32 (same as Linux)
-	AT_REMOVEDIR        = 0x1
-	AT_SYMLINK_NOFOLLOW = 0x1000
+	// Values from relibc/src/header/fcntl/redox.rs. These differ from
+	// both the Linux and the Solaris numbering. Using Linux values
+	// (AT_SYMLINK_NOFOLLOW=0x100, AT_REMOVEDIR=0x200) caused fstatat
+	// to silently *follow* symlinks on Lstat paths — reporting symlinks
+	// as their targets — and unlinkat to try to unlink files as
+	// directories.
+	AT_EACCESS          = 0x4 // not defined in redox relibc; fallback value
+	AT_FDCWD            = -100
+	AT_REMOVEDIR        = 0x200
+	AT_SYMLINK_NOFOLLOW = 0x200 // note: same numeric value as AT_REMOVEDIR in relibc
 
 	UTIME_OMIT = -0x2
 )

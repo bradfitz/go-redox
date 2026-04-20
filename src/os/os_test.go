@@ -3387,6 +3387,10 @@ func TestDirFSPathsValid(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skipf("skipping on Windows")
 	}
+	if runtime.GOOS == "redox" {
+		// redoxfs rejects filenames containing ':' or '\\' with EINVAL.
+		t.Skipf("skipping on Redox: redoxfs disallows ':' and '\\' in filenames")
+	}
 	t.Parallel()
 
 	d := t.TempDir()

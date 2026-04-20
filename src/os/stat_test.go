@@ -288,6 +288,12 @@ func TestFileAndSymlinkStats(t *testing.T) {
 // see issue 27225 for details
 func TestSymlinkWithTrailingSlash(t *testing.T) {
 	testenv.MustHaveSymlink(t)
+	if runtime.GOOS == "redox" {
+		// redoxfs's stat() on a trailing-slash path of a symlink-to-dir
+		// returns the symlink, not the target directory. POSIX requires
+		// follow-symlink with trailing slash.
+		t.Skip("redox: trailing-slash symlink-to-dir stat doesn't follow")
+	}
 	t.Parallel()
 
 	tmpdir := t.TempDir()
