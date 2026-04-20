@@ -213,6 +213,18 @@ func forkAndExecInChild(argv0 *byte, argv, envv []*byte, chroot, dir *byte, attr
 		switch runtime.GOOS {
 		case "illumos", "solaris":
 			_, err1 = fcntl1(uintptr(pipe), _F_DUP2FD_CLOEXEC, uintptr(nextfd))
+		case "redox":
+			// Redox relibc's dup2 returns EMFILE when the target fd
+			// already holds a file, even after the internal close
+			// that dup2 does. Implement dup2 via close+F_DUPFD so the
+			// target slot is unambiguously free when the new fd is
+			// allocated. F_DUPFD leaves CLOEXEC clear, so we set it.
+			_ = closeFD(uintptr(nextfd))
+			_, err1 = fcntl1(uintptr(pipe), F_DUPFD, uintptr(nextfd))
+			if err1 != 0 {
+				goto childerror
+			}
+			_, err1 = fcntl1(uintptr(nextfd), F_SETFD, FD_CLOEXEC)
 		default:
 			_, err1 = dup2child(uintptr(pipe), uintptr(nextfd))
 			if err1 != 0 {
@@ -234,6 +246,13 @@ func forkAndExecInChild(argv0 *byte, argv, envv []*byte, chroot, dir *byte, attr
 			switch runtime.GOOS {
 			case "illumos", "solaris":
 				_, err1 = fcntl1(uintptr(fd[i]), _F_DUP2FD_CLOEXEC, uintptr(nextfd))
+			case "redox":
+				_ = closeFD(uintptr(nextfd))
+				_, err1 = fcntl1(uintptr(fd[i]), F_DUPFD, uintptr(nextfd))
+				if err1 != 0 {
+					goto childerror
+				}
+				_, err1 = fcntl1(uintptr(nextfd), F_SETFD, FD_CLOEXEC)
 			default:
 				_, err1 = dup2child(uintptr(fd[i]), uintptr(nextfd))
 				if err1 != 0 {
@@ -266,7 +285,12 @@ func forkAndExecInChild(argv0 *byte, argv, envv []*byte, chroot, dir *byte, attr
 		}
 		// The new fd is created NOT close-on-exec,
 		// which is exactly what we want.
-		_, err1 = dup2child(uintptr(fd[i]), uintptr(i))
+		if runtime.GOOS == "redox" {
+			_ = closeFD(uintptr(i))
+			_, err1 = fcntl1(uintptr(fd[i]), F_DUPFD, uintptr(i))
+		} else {
+			_, err1 = dup2child(uintptr(fd[i]), uintptr(i))
+		}
 		if err1 != 0 {
 			goto childerror
 		}
