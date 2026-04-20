@@ -10,6 +10,7 @@ var (
 	libc_chdir,
 	libc_chroot,
 	libc_close,
+	libc_dup2,
 	libc_execve,
 	libc_fcntl,
 	libc_forkx,
@@ -93,12 +94,21 @@ func syscall_close(fd int32) int32 {
 	return int32(sysvicall1(&libc_close, uintptr(fd)))
 }
 
-const _F_DUP2FD = 0x9
-
 //go:nosplit
 //go:linkname syscall_dup2
 func syscall_dup2(oldfd, newfd uintptr) (val, err uintptr) {
-	return syscall_fcntl(oldfd, _F_DUP2FD, newfd)
+	// Solaris had no plain dup2; it reused fcntl(F_DUP2FD=0x9). Redox
+	// relibc exports dup2 directly and rejects fcntl cmd 0x9 as EINVAL,
+	// which broke os/exec's fd-redirection step in the fork child and
+	// surfaced as "fork/exec /bin/*: invalid argument". Call dup2
+	// through sysvicall2 like every other libc on this port.
+	call := libcall{
+		fn:   uintptr(unsafe.Pointer(&libc_dup2)),
+		n:    2,
+		args: uintptr(unsafe.Pointer(&oldfd)),
+	}
+	asmcgocall(unsafe.Pointer(&asmsysvicall6x), unsafe.Pointer(&call))
+	return call.r1, call.err
 }
 
 //go:nosplit

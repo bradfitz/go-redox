@@ -260,7 +260,10 @@ const (
 	EQUALITY_CHECK                = 0x0
 	EXTA                          = 0xe
 	EXTB                          = 0xf
-	FD_CLOEXEC                    = 0x1
+	// Redox-native FD_CLOEXEC (relibc/src/header/fcntl/redox.rs:24).
+	// The Solaris clone had 0x1 which relibc's fcntl(F_SETFD, ...) rejects
+	// as EINVAL, silently breaking os/exec's close-on-exec setup.
+	FD_CLOEXEC                    = 0x01000000
 	FD_NFDBITS                    = 0x40
 	FD_SETSIZE                    = 0x10000
 	FLUSHALL                      = 0x1

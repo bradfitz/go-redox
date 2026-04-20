@@ -9,6 +9,7 @@ import _ "unsafe" // for go:linkname
 //go:cgo_import_dynamic libc_chdir chdir "libc.so.6"
 //go:cgo_import_dynamic libc_chroot chroot "libc.so.6"
 //go:cgo_import_dynamic libc_close close "libc.so.6"
+//go:cgo_import_dynamic libc_dup2 dup2 "libc.so.6"
 //go:cgo_import_dynamic libc_execve execve "libc.so.6"
 //go:cgo_import_dynamic libc_fcntl fcntl "libc.so.6"
 //go:cgo_import_dynamic libc_forkx fork "libc.so.6"
@@ -32,6 +33,7 @@ import _ "unsafe" // for go:linkname
 //go:linkname libc_chdir libc_chdir
 //go:linkname libc_chroot libc_chroot
 //go:linkname libc_close libc_close
+//go:linkname libc_dup2 libc_dup2
 //go:linkname libc_execve libc_execve
 //go:linkname libc_fcntl libc_fcntl
 //go:linkname libc_forkx libc_forkx
