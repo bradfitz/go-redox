@@ -2,7 +2,12 @@
 // Use of this source code is governed by a BSD-style
 // license that can be found in the LICENSE file.
 
-//go:build unix || wasip1 || windows
+//go:build (unix && !redox) || wasip1 || windows
+
+// Redox relibc doesn't export openat / unlinkat (only fstatat /
+// fchmodat / renameat / readlinkat / mkdirat are present), so the
+// openat-based implementation here can't run. Redox uses the
+// path-based removeall_noat.go variant below.
 
 package os
 
