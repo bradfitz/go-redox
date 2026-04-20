@@ -48,8 +48,11 @@ func TestExecutable(t *testing.T) {
 	// make child start with a relative program path
 	cmd.Dir = dir
 	cmd.Path = fn
-	if runtime.GOOS == "openbsd" || runtime.GOOS == "aix" {
-		// OpenBSD and AIX rely on argv[0]
+	if runtime.GOOS == "openbsd" || runtime.GOOS == "aix" || runtime.GOOS == "redox" {
+		// OpenBSD, AIX, and Redox rely on argv[0] for exec path
+		// resolution. On Redox, relibc's ld.so specifically uses
+		// argv[0] to locate the binary (start.rs:399), so forging
+		// argv[0] to "-" makes the child fail to load before Go runs.
 	} else {
 		// forge argv[0] for child, so that we can verify we could correctly
 		// get real path of the executable without influenced by argv[0].
