@@ -8,6 +8,7 @@ package poll
 
 import (
 	"io"
+	"runtime"
 	"syscall"
 )
 
@@ -15,6 +16,13 @@ import (
 // file.
 func (fd *FD) eofError(n int, err error) error {
 	if n == 0 && err == nil && fd.ZeroReadIsEOF {
+		return io.EOF
+	}
+	// On Redox, smolnetd/tcp returns ENOTCONN (instead of 0/EOF) for
+	// reads after the peer has closed its side. Translate that to
+	// io.EOF for stream sockets so callers see the POSIX-expected
+	// (0, io.EOF) pair after a peer CloseWrite / Close.
+	if runtime.GOOS == "redox" && n == 0 && err == syscall.ENOTCONN && fd.ZeroReadIsEOF {
 		return io.EOF
 	}
 	return err

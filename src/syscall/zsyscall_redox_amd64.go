@@ -1119,6 +1119,15 @@ func bind(s int, addr unsafe.Pointer, addrlen _Socklen) (err error) {
 func connect(s int, addr unsafe.Pointer, addrlen _Socklen) (err error) {
 	_, _, e1 := sysvicall6(uintptr(unsafe.Pointer(&libc_connect)), 3, uintptr(s), uintptr(addr), uintptr(addrlen), 0, 0, 0)
 	if e1 != 0 {
+		// Redox's relibc returns EAGAIN for a non-blocking connect()
+		// whose completion requires server-side work (AF_UNIX
+		// uds_stream: listener hasn't accepted yet). Linux uses
+		// EINPROGRESS for this case, which net/connect.go's
+		// pollWait-based path knows to wait on. Translate so Go's
+		// usual non-blocking-connect handshake kicks in.
+		if e1 == EAGAIN {
+			e1 = EINPROGRESS
+		}
 		err = errnoErr(e1)
 	}
 	return
