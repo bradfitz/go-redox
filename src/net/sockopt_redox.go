@@ -25,11 +25,24 @@ func setDefaultSockopts(s, family, sotype int, ipv6only bool) error {
 
 func setDefaultListenerSockopts(s int) error {
 	// Allow reuse of recently-used addresses.
-	return os.NewSyscallError("setsockopt", syscall.SetsockoptInt(s, syscall.SOL_SOCKET, syscall.SO_REUSEADDR, 1))
+	// On Redox, SO_REUSEADDR is rejected by schemes that don't implement
+	// it (uds_stream returns "Unsupported option: 2"), which would
+	// otherwise break Listen on Unix sockets. Swallow EINVAL/ENOPROTOOPT
+	// and treat this as best-effort.
+	err := syscall.SetsockoptInt(s, syscall.SOL_SOCKET, syscall.SO_REUSEADDR, 1)
+	if err == syscall.EINVAL || err == syscall.ENOPROTOOPT {
+		return nil
+	}
+	return os.NewSyscallError("setsockopt", err)
 }
 
 func setDefaultMulticastSockopts(s int) error {
 	// Allow multicast UDP and raw IP datagram sockets to listen
-	// concurrently across multiple listeners.
-	return os.NewSyscallError("setsockopt", syscall.SetsockoptInt(s, syscall.SOL_SOCKET, syscall.SO_REUSEADDR, 1))
+	// concurrently across multiple listeners. Same best-effort
+	// handling as setDefaultListenerSockopts.
+	err := syscall.SetsockoptInt(s, syscall.SOL_SOCKET, syscall.SO_REUSEADDR, 1)
+	if err == syscall.EINVAL || err == syscall.ENOPROTOOPT {
+		return nil
+	}
+	return os.NewSyscallError("setsockopt", err)
 }

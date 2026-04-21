@@ -333,7 +333,19 @@ func anyToSockaddr(rsa *RawSockaddrAny) (Sockaddr, error) {
 		for n < len(pp.Path) && pp.Path[n] != 0 {
 			n++
 		}
-		sa.Name = string(unsafe.Slice((*byte)(unsafe.Pointer(&pp.Path[0])), n))
+		name := string(unsafe.Slice((*byte)(unsafe.Pointer(&pp.Path[0])), n))
+		// Redox's uds_stream scheme stores the bind path without
+		// its leading '/'. getsockname returns the scheme path
+		// (e.g. "/scheme/uds_stream/tmp/foo/sock") and relibc strips
+		// the first 19 bytes ("/scheme/uds_stream/") to get the
+		// Unix-side path — leaving "tmp/foo/sock" instead of
+		// "/tmp/foo/sock". Restore the leading slash here so
+		// callers that round-trip the addr through Dial() find the
+		// socket. See redox-quirks.md.
+		if len(name) > 0 && name[0] != '/' {
+			name = "/" + name
+		}
+		sa.Name = name
 		return sa, nil
 
 	case AF_INET:
