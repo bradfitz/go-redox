@@ -244,6 +244,17 @@ func TestExplicitPWD(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 
+			if runtime.GOOS == "redox" && tc.dir != "" {
+				// cwd is on /scheme/share and t.TempDir() is on /tmp,
+				// which live on different Redox schemes. Redox's chdir
+				// refuses to follow a symlink across scheme boundaries
+				// (EXDEV "cross-device link") — so the subprocess'
+				// chdir(cmd.Dir) fails in forkAndExecInChild and the
+				// child exits 253. Skip the sub-cases that rely on
+				// cmd.Dir resolving a cross-scheme symlink.
+				t.Skip("redox: chdir through cross-scheme symlink returns EXDEV")
+			}
+
 			cmd := helperCommand(t, "pwd")
 			// This is intentionally opposite to the usual order of setting cmd.Dir
 			// and then calling cmd.Environ. Here, we *want* PWD not to match cmd.Dir,
