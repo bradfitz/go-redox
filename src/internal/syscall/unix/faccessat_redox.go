@@ -4,25 +4,15 @@
 
 package unix
 
-import (
-	"syscall"
-	"unsafe"
-)
-
-//go:linkname procFaccessat libc_faccessat
-
-var procFaccessat uintptr
+// Redox relibc does not export faccessat. The Solaris-cloned body of
+// this file tried to `//go:linkname procFaccessat libc_faccessat` and
+// call it via sysvicall6 — but since there's no cgo_import_dynamic
+// binding, the variable ended up in .bss as a GOT GLOB_DAT and
+// `CALL *&procFaccessat` jumped into data, segfaulting. Route the
+// lowercase (package-private) `faccessat` called from eaccess.go
+// through the uppercase `Faccessat` emulation in at_redox.go, which
+// falls back to path-based access() for AT_FDCWD callers.
 
 func faccessat(dirfd int, path string, mode uint32, flags int) error {
-	p, err := syscall.BytePtrFromString(path)
-	if err != nil {
-		return err
-	}
-
-	_, _, errno := syscall6(uintptr(unsafe.Pointer(&procFaccessat)), 4, uintptr(dirfd), uintptr(unsafe.Pointer(p)), uintptr(mode), uintptr(flags), 0, 0)
-	if errno != 0 {
-		return errno
-	}
-
-	return nil
+	return Faccessat(dirfd, path, mode, flags)
 }
