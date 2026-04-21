@@ -249,15 +249,13 @@ retry:
 			tp := taggedPointer(uintptr(ev.data))
 			pd := (*pollDesc)(tp.pointer())
 			tag := tp.tag()
-			// Defensive: Redox's event/epoll path can produce events
-			// with ev.data == 0 under some races (e.g., an event that
-			// fires after epoll_ctl DEL but before the user-space queue
-			// is drained, or a transient scheduler-observed zero read
-			// on a torn 24-byte event). Linux never hits this because
-			// its kernel copies the user-supplied u64 verbatim and
-			// doesn't split the buffer. Drop the event rather than
-			// dereference a nil pollDesc. This is the #1 source of
-			// CRASH_SIGSEGV entries in the test suite.
+			// Redox-specific: relibc's epoll_ctl DEL writes an Event
+			// with data=0 into /scheme/event (see
+			// relibc/src/platform/redox/epoll.rs). That clobbers the
+			// watch's data field, so any post-DEL queued events fire
+			// with data=0. Treat them as stale and drop. Linux doesn't
+			// see this because epoll_ctl DEL is an actual unregister
+			// there, not a data-carrying write.
 			if pd == nil {
 				continue
 			}

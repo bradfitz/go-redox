@@ -13,12 +13,15 @@ import (
 	"time"
 )
 
-// Some macros of TCP Keep-Alive options on Redox 11.4 may
-// differ from those on OpenRedox-based derivatives.
+// Redox's relibc uses Linux-style TCP keepalive option numbers:
+// TCP_KEEPIDLE=4, TCP_KEEPINTVL=5, TCP_KEEPCNT=6. Note relibc currently
+// no-ops any IPPROTO_TCP-level setsockopt (see platform/redox/socket.rs),
+// so these calls succeed silently regardless — values kept correct for
+// when relibc grows real TCP option support.
 const (
-	sysTCP_KEEPIDLE  = 0x1D
-	sysTCP_KEEPINTVL = 0x1E
-	sysTCP_KEEPCNT   = 0x1F
+	sysTCP_KEEPIDLE  = 0x4
+	sysTCP_KEEPINTVL = 0x5
+	sysTCP_KEEPCNT   = 0x6
 )
 
 func setKeepAliveIdle(fd *netFD, d time.Duration) error {
