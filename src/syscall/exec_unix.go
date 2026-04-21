@@ -196,6 +196,20 @@ func forkExec(argv0 string, argv []string, attr *ProcAttr) (pid int, err error) 
 		return 0, errorspkg.New("Setctty set but Ctty not valid in child")
 	}
 
+	if runtime.GOOS == "redox" {
+		// Redox can't surface child-side exec() failures through the
+		// error pipe (see the skip-Close comment below), so a bad
+		// argv0 (e.g. "/bin/nonesuch") otherwise goes undetected:
+		// forkExec returns a PID successfully, the child exits 253,
+		// and the caller only finds out on Wait. Pre-stat the path
+		// here so Start() can return ENOENT the way every other unix
+		// does.
+		var st Stat_t
+		if err = Stat(argv0, &st); err != nil {
+			return 0, err
+		}
+	}
+
 	acquireForkLock()
 
 	// Allocate child status pipe close on exec.
