@@ -471,3 +471,24 @@ varargs on entry to a variadic function. `asmsysvicall6` now does
 `XORL AX,AX` before `CALL R11`. fcntl is variadic; crashes cleared
 when we set AL correctly. Fixed in commit `b064cd0d6b` (same commit
 as the stack alignment).
+
+### Kernel panic on OOM during large write to closed TCP peer (REDOX BUG)
+
+Writing >~100MB to a TCP socket whose peer has already closed panics
+the kernel with `not yet implemented: oom` at
+`kernel/src/memory/mod.rs:1030`. The page-fault handler, when a user
+page-table-correction returns `PfError::Oom`, hits `todo!("oom")`
+instead of segv'ing the process.
+
+Reproduced by Go's `net.TestWritevError` and by a minimal Rust
+program writing a 1MB buffer 1024 times over a peer-closed TCP
+connection. See `redox-repros/tcp_writev_oom/` for the standalone repro.
+
+The kernel-side fix is to replace the `todo!("oom")` at
+mod.rs:1030 with killing the faulting context via Segv (or a new
+PfError::Oom => same as Segv), matching how Linux handles OOM on
+anonymous-page allocation. Relibc-side: smolnetd and the tcp scheme
+should also bound their outgoing buffers so a runaway writer can't
+exhaust kernel memory in the first place.
+
+Upstream report: not filed yet.
