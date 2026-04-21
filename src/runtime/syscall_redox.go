@@ -318,17 +318,24 @@ func syscall_wait4(pid uintptr, wstatus *uint32, options uintptr, rusage unsafe.
 	// has no analog on Redox and is dropped. Callers that care about
 	// rusage should zero the struct before the call.
 	//
-	// Skip entersyscallblock/exitsyscall (same reasoning as
-	// syscall_sysvicall6). waitpid can block for a long time; we lose
-	// the scheduler-aware handoff, but on Redox the scheduler
-	// transition is itself broken post-fork, so the tradeoff is: work
-	// at all vs. be scheduler-friendly but hang forever.
+	// USE entersyscallblock/exitsyscall here. Unlike syscall_sysvicall6
+	// (which wedges post-fork when the dispatch path is entered by a
+	// goroutine that transitioned through the scheduler across a fork),
+	// waitpid() is a long-blocking syscall that we NEED the scheduler
+	// to know about so it hands the P off to another M. Without the
+	// handoff, any sibling goroutine (e.g. io.Copy writing to the
+	// child's stdin, or a time.After timer) starves because the calling
+	// M is stuck in wait4 with the P still attached. That breaks
+	// TestStdinClose, TestCatStdin, and anything that overlaps a Wait
+	// with I/O.
 	call := libcall{
 		fn:   uintptr(unsafe.Pointer(&libc_wait4)),
 		n:    3,
 		args: uintptr(unsafe.Pointer(&pid)),
 	}
+	entersyscallblock()
 	asmcgocall(unsafe.Pointer(&asmsysvicall6x), unsafe.Pointer(&call))
+	exitsyscall()
 	KeepAlive(wstatus)
 	KeepAlive(rusage)
 	return int(call.r1), call.err

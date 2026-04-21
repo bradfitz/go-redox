@@ -97,6 +97,31 @@ that `lseek(fd, 0, 0)` succeeds and returns 0 instead of failing with
 
 **Known test fallout:** `os.TestSeekError` — skipped on redox.
 
+### Go scheduler doesn't hand off P when a goroutine blocks in wait4
+
+Go's runtime.sysmon is supposed to retake a P from an M that's been
+in a syscall for too long, so sibling goroutines on that P can run on
+another M. On Redox, this appears not to happen in practice: a
+goroutine blocked in `wait4` leaves sibling goroutines `[runnable]`
+but unscheduled, even with `entersyscallblock` properly handing off
+the P. `time.Sleep` timers in sibling goroutines also don't fire
+during the wait — they tick only after `wait4` returns.
+
+Root cause unverified, but consistent with sysmon's own thread not
+running (or its timer/retake loop stuck somewhere). Not chased
+further yet.
+
+**Known test fallout:** `os/exec.TestStdinClose`, `TestStdinCloseRace`
+— skipped on redox. Workaround for these cases: either pre-fill the
+pipe from the main goroutine before calling `cmd.Wait`, or call
+`cmd.Wait` in a goroutine and drive `io.Copy` from main.
+
+**Mitigation:** Bumped default `getCPUCount()` from 1 to 4 in
+`runtime/os_only_redox.go` so there are multiple Ps even before
+`runtime.GOMAXPROCS()` is called explicitly. That's enough for many
+tests (TestCatStdin, TestPipes, ...) but not ones where the test
+harness itself blocks in wait4.
+
 ### chdir through a cross-scheme symlink returns EXDEV
 
 Redox mounts scheme endpoints as separate filesystems — `/tmp` and
