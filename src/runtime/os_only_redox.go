@@ -16,14 +16,12 @@ func getCPUCount() int32 {
 	// before Go's signal/stack state is healthy enough to survive a relibc
 	// heap allocation. Until that path is stable, return a constant.
 	//
-	// We intentionally return 4 rather than 1, even though the VM we run
-	// under only has one physical CPU. GOMAXPROCS governs the number of
-	// Ps the scheduler maintains, not CPU count; with 1 P, any goroutine
-	// that blocks in a libc call blocks every other goroutine, because
-	// our libc wrappers skip the entersyscallblock/exitsyscall handoff
-	// (it wedges post-fork on Redox — see runtime/syscall_redox.go).
-	// That manifests as exec.Cmd.Wait hanging while a sibling goroutine
-	// can't run io.Copy, TestStdinClose etc. Four Ps on a single physical
-	// CPU cost nothing measurable and restore concurrent progress.
-	return 4
+	// We return 1. Returning >1 (tried 4) made the signal-delivery /
+	// dieFromSignal path race with TestStdPipe: with multiple Ps the
+	// child process can be observed by the parent in a half-signalled
+	// state that wedges stdout, even though dieFromSignalOSFallback
+	// exits with the correct code. With 1 P the sequencing is
+	// deterministic. wait4 uses entersyscallblock/exitsyscall so a
+	// single P is still handed off during long blocks.
+	return 1
 }
