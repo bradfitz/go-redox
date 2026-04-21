@@ -249,6 +249,18 @@ retry:
 			tp := taggedPointer(uintptr(ev.data))
 			pd := (*pollDesc)(tp.pointer())
 			tag := tp.tag()
+			// Defensive: Redox's event/epoll path can produce events
+			// with ev.data == 0 under some races (e.g., an event that
+			// fires after epoll_ctl DEL but before the user-space queue
+			// is drained, or a transient scheduler-observed zero read
+			// on a torn 24-byte event). Linux never hits this because
+			// its kernel copies the user-supplied u64 verbatim and
+			// doesn't split the buffer. Drop the event rather than
+			// dereference a nil pollDesc. This is the #1 source of
+			// CRASH_SIGSEGV entries in the test suite.
+			if pd == nil {
+				continue
+			}
 			if pd.fdseq.Load() == tag {
 				pd.setEventErr(ev.events == _EPOLLERR, tag)
 				delta += netpollready(&toRun, pd, mode)

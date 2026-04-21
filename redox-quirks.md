@@ -97,6 +97,30 @@ that `lseek(fd, 0, 0)` succeeds and returns 0 instead of failing with
 
 **Known test fallout:** `os.TestSeekError` — skipped on redox.
 
+### netpoll occasionally sees events with ev.data == 0
+
+Redox's epoll_wait (via relibc → `/scheme/event`) sometimes returns
+events with `ev.events != 0` but `ev.data == 0`, even though the
+corresponding registration passed a non-zero tagged pollDesc pointer.
+On Linux this doesn't happen — epoll copies the user-supplied u64
+verbatim end-to-end — so `runtime.netpoll`'s code can assume
+`tp.pointer()` is never nil. The result on Redox was `MOVQ 0x10(R9),
+R12` faulting on R9=0 and killing the process, which was the #1
+source of CRASH_SIGSEGV entries in the test suite.
+
+The code path has been audited: relibc's epoll_pwait reinterprets the
+24-byte buffer as `syscall::Event` (id/flags/data) and re-encodes as
+`epoll_event`, and the kernel's event scheme stores `queue_key.data`
+and echoes it on trigger. There's no obvious place where data gets
+zeroed. Root cause unidentified — could be a race between EPOLL_CTL_DEL
+and a queued event, or a torn 24-byte read under contention.
+
+Workaround (`runtime/netpoll_redox.go`): defensive nil check on `pd`
+after `tp.pointer()`. If nil, `continue` past the event. Not a true
+fix — some tests that used to crash now time out instead, because
+the dropped event was a real ready-signal — but dropping beats
+killing the whole process.
+
 ### Go scheduler doesn't hand off P when a goroutine blocks in wait4
 
 Go's runtime.sysmon is supposed to retake a P from an M that's been
