@@ -386,6 +386,16 @@ func Accept(fd int) (nfd int, sa Sockaddr, err error) {
 }
 
 func recvmsgRaw(fd int, p, oob []byte, flags int, rsa *RawSockaddrAny) (n, oobn int, recvflags int, err error) {
+	// Redox's /scheme/udp (and tcp) return EFAULT from the SocketCall::RecvMsg
+	// path even for well-formed buffers — the scheme just doesn't handle
+	// recvmsg. When the caller didn't ask for ancillary data, recvfrom
+	// has identical semantics and works fine. Prefer it. The sendmsgN
+	// side takes the symmetric fallback to sendto.
+	if len(oob) == 0 {
+		var fromlen _Socklen = SizeofSockaddrAny
+		n, err = recvfrom(fd, p, flags, rsa, &fromlen)
+		return
+	}
 	var msg Msghdr
 	msg.Name = (*byte)(unsafe.Pointer(rsa))
 	msg.Namelen = uint32(SizeofSockaddrAny)
@@ -416,6 +426,28 @@ func recvmsgRaw(fd int, p, oob []byte, flags int, rsa *RawSockaddrAny) (n, oobn 
 //sys	sendmsg(s int, msg *Msghdr, flags int) (n int, err error) = libsocket.__xnet_sendmsg
 
 func sendmsgN(fd int, p, oob []byte, ptr unsafe.Pointer, salen _Socklen, flags int) (n int, err error) {
+	// Redox's /scheme/udp and /scheme/tcp don't implement
+	// SocketCall::SendMsg; relibc forwards the scheme call through and
+	// returns EOPNOTSUPP. When there's no ancillary (control) data, a
+	// plain sendto has identical semantics, so prefer it. This keeps
+	// most of the net package working (WriteMsgUDP, WriteMsgUDPAddrPort
+	// with nil oob) while preserving the sendmsg path for callers that
+	// actually pass SCM_* control data.
+	if len(oob) == 0 {
+		if salen == 0 {
+			// No destination address — use plain write.
+			// Relibc's sendto with NULL dest calls write, so go
+			// directly.
+			if len(p) == 0 {
+				return 0, nil
+			}
+			return write(fd, p)
+		}
+		if err = sendto(fd, p, flags, ptr, salen); err != nil {
+			return 0, err
+		}
+		return len(p), nil
+	}
 	var msg Msghdr
 	msg.Name = (*byte)(unsafe.Pointer(ptr))
 	msg.Namelen = uint32(salen)

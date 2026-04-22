@@ -29,7 +29,9 @@ func testableNetwork(network string) bool {
 		}
 	case "unixgram":
 		switch runtime.GOOS {
-		case "windows":
+		case "windows", "redox":
+			// Redox relibc's bind_or_connect returns EAFNOSUPPORT
+			// for AF_UNIX, so sendto on unixgram sockets fails.
 			return false
 		default:
 			return supportsUnixSocket()
