@@ -20,7 +20,10 @@ func testableNetwork(network string) bool {
 	case "ip+nopriv":
 	case "ip", "ip4", "ip6":
 		switch runtime.GOOS {
-		case "plan9":
+		case "plan9", "redox":
+			// Redox smolnetd exposes tcp:/udp: schemes but no raw IP
+			// scheme — socket(AF_INET, SOCK_RAW, …) returns
+			// EPROTONOSUPPORT.
 			return false
 		default:
 			if os.Getuid() != 0 {

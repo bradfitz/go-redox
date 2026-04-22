@@ -28,6 +28,9 @@ func TestCloseRead(t *testing.T) {
 			if !testableNetwork(network) {
 				t.Skipf("network %s is not testable on the current platform", network)
 			}
+			if runtime.GOOS == "redox" && (network == "unix" || network == "unixpacket") {
+				t.Skip("redox: uds_stream scheme does not implement shutdown(2)")
+			}
 			t.Parallel()
 
 			ln := newLocalListener(t, network)
@@ -85,6 +88,9 @@ func TestCloseWrite(t *testing.T) {
 		t.Run(network, func(t *testing.T) {
 			if !testableNetwork(network) {
 				t.Skipf("network %s is not testable on the current platform", network)
+			}
+			if runtime.GOOS == "redox" && (network == "unix" || network == "unixpacket") {
+				t.Skip("redox: uds_stream scheme does not implement shutdown(2)")
 			}
 			t.Parallel()
 

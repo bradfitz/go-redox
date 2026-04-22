@@ -426,8 +426,16 @@ func munmap(addr unsafe.Pointer, n uintptr) {
 
 const (
 	// Redox (like Linux) clockids.
-	_CLOCK_REALTIME  = 0
-	_CLOCK_MONOTONIC = 1
+	// Redox-native clock IDs — NOT the Linux values (0, 1).
+	// The relibc shim forwards the clock argument straight through to
+	// the kernel (platform/redox/libredox.rs::clock_gettime), and the
+	// kernel matches against its own constants
+	// (CLOCK_REALTIME = 1, CLOCK_MONOTONIC = 4; kernel/src/syscall/time.rs).
+	// Passing the Linux 0/1 values gets EINVAL and leaves the Timespec
+	// zeroed, which makes Go think it's Jan 1 1970 and breaks every
+	// deadline-based test.
+	_CLOCK_REALTIME  = 1
+	_CLOCK_MONOTONIC = 4
 )
 
 //go:nosplit
