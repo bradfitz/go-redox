@@ -157,12 +157,26 @@ func (fd *FD) Read(p []byte) (int, error) {
 	if fd.IsStream && len(p) > maxRW {
 		p = p[:maxRW]
 	}
+	// sawPollEvent is used only on Redox to disambiguate ENOTCONN from
+	// smolnetd's tcp scheme, which returns ENOTCONN both when the
+	// socket isn't fully established yet *and* when the peer has
+	// closed. Before any pollWait has returned, treat ENOTCONN as
+	// retriable; once a pollWait event has arrived, treat it as
+	// peer-close (translated to io.EOF by eofError below).
+	sawPollEvent := false
 	for {
 		n, err := ignoringEINTRIO(syscall.Read, fd.Sysfd, p)
 		if err != nil {
 			n = 0
 			if err == syscall.EAGAIN && fd.pd.pollable() {
 				if err = fd.pd.waitRead(fd.isFile); err == nil {
+					sawPollEvent = true
+					continue
+				}
+			}
+			if redoxRetryENOTCONN(err, sawPollEvent) && fd.pd.pollable() {
+				if err = fd.pd.waitRead(fd.isFile); err == nil {
+					sawPollEvent = true
 					continue
 				}
 			}
